@@ -83,8 +83,8 @@ export default function ClaimsListScreen() {
             <Text style={[styles.segmentText, styles.segmentTextActive]}>Track Claims ({rows.length})</Text>
           </View>
           <TouchableOpacity style={styles.segmentBtn} onPress={() => navigation.navigate('NewClaim')}>
-            <Icon name="plus" size={16} color={Colors.textPrimary} />
-            <Text style={styles.segmentText}>Intimate Claim</Text>
+            <Icon name="plus" size={16} color={Colors.rose} />
+            <Text style={[styles.segmentText, { color: Colors.rose }]}>Intimate Claim</Text>
           </TouchableOpacity>
         </View>
       </View>

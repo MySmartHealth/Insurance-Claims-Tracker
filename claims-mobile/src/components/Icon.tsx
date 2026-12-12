@@ -30,7 +30,7 @@ interface Props {
 }
 
 // Simple line icons (24x24 grid) so the app needs no icon font.
-export default function Icon({ name, size = 22, color = '#17221F', strokeWidth = 1.8 }: Props) {
+export default function Icon({ name, size = 22, color = '#24205C', strokeWidth = 1.8 }: Props) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

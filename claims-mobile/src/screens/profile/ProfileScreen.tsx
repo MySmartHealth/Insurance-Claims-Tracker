@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: Spacing.lg, paddingBottom: 40 },
   avatarContainer: { alignItems: 'center', marginBottom: Spacing.lg },
   avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: Colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md, ...Shadow.md },
-  avatarText: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.mint },
+  avatarText: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.gold },
   name: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary },
   email: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
   error: { color: Colors.error, textAlign: 'center', marginBottom: Spacing.base },

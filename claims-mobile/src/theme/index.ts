@@ -8,19 +8,27 @@ export const getClaimTypeIcon = (type: ClaimType): string => {
 
 export const Colors = {
   // Brand
-  primary: '#164E4A',        // W2W deep teal — authority, trust
-  primaryMid: '#1F6E68',     // Mid teal
-  accent: '#1F6E68',         // W2W teal — CTAs only
-  gold: '#C2A159',           // W2W gold — highlights
-  navy: '#0E2A47',           // Hero cards (policy / e-card)
-  navyDark: '#071A2E',
-  mint: '#3CC9B0',           // Highlight text on navy
-  accentLight: '#E8F2F1',    // Teal tint backgrounds
-  primaryLighter: '#E1EEEC', // Light teal tint backgrounds
+  primary: '#5547B8',        // Royal violet — main buttons, selected tabs
+  primaryMid: '#3978C8',     // Sapphire blue
+  accent: '#5547B8',         // Links, kickers, selection
+  rose: '#D85C91',           // Pink accent — special actions, badges
+  teal: '#1F6E68',           // Logo green — secondary accent
+  tealLight: '#E6F2F0',
+  gold: '#C2A159',           // Logo gold — premium highlights
+  goldLight: '#FBF4E3',
+  blush: '#F09DBD',          // Blush pink — highlight text on indigo
+  sapphire: '#3978C8',
+  lavender: '#EDE9FF',       // Tint backgrounds
+  softRose: '#FFF0F5',       // Dashboard highlights
+  navy: '#24205C',           // Royal indigo — headers, hero cards, e-card
+  navyDark: '#1A1745',
+  mint: '#F09DBD',           // Highlight text on indigo (blush pink)
+  accentLight: '#EDE9FF',    // Lavender tint backgrounds
+  primaryLighter: '#EDE9FF', // Lavender tint backgrounds
 
   // Status — muted, professional
   statusDraft: '#9CA3AF',
-  statusSubmitted: '#1F6E68',
+  statusSubmitted: '#3978C8',
   statusReview: '#D97706',
   statusInfoRequired: '#DC2626',
   statusApproved: '#059669',
@@ -29,23 +37,23 @@ export const Colors = {
 
   // Neutrals
   white: '#FFFFFF',
-  background: '#F8F8F6',
+  background: '#F8F7FC',
   cardBg: '#FFFFFF',
-  surface: '#F0F2F5',
-  border: '#E4E7EB',
-  borderLight: '#F3F4F6',
-  divider: '#EAEDF0',
+  surface: '#F1EFF8',
+  border: '#E3E0F0',
+  borderLight: '#F1EFF8',
+  divider: '#ECEAF4',
 
   // Text
-  textPrimary: '#17221F',
-  textSecondary: '#5B6B68',
-  textTertiary: '#9AA8A5',
+  textPrimary: '#24205C',
+  textSecondary: '#5F5C7A',
+  textTertiary: '#9A97B3',
   textInverse: '#FFFFFF',
-  textAccent: '#1F6E68',
+  textAccent: '#5547B8',
 
   // Claim type — desaturated, professional
-  health: '#1F6E68',   // hospitalisation (teal)
-  opd: '#8A6D1F',      // outpatient (gold)
+  health: '#5547B8',   // hospitalisation (violet)
+  opd: '#D85C91',      // outpatient (rose)
 
   // Functional
   success: '#059669',
@@ -54,8 +62,8 @@ export const Colors = {
   warningLight: '#FFFBEB',
   error: '#DC2626',
   errorLight: '#FEF2F2',
-  info: '#1F6E68',
-  infoLight: '#E8F2F1',
+  info: '#3978C8',
+  infoLight: '#EAF2FC',
 };
 
 // ─── Typography ───────────────────────────────────────────

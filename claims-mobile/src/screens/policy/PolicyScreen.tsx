@@ -61,7 +61,7 @@ export default function PolicyScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <View style={styles.sectionIcon}><Icon name="pulse" size={20} color={Colors.primary} /></View>
+            <View style={[styles.sectionIcon, { backgroundColor: Colors.sapphire }]}><Icon name="pulse" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Coverage Utilisation</Text>
               <Text style={styles.sectionSummary}>Sum insured {formatINR(p.coverage.sumInsured)} · Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
@@ -79,7 +79,7 @@ export default function PolicyScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <View style={styles.sectionIcon}><Icon name="users" size={20} color={Colors.primary} /></View>
+            <View style={[styles.sectionIcon, { backgroundColor: Colors.rose }]}><Icon name="users" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Insured Members</Text>
               <Text style={styles.sectionSummary}>{p.beneficiaries.length} covered · {/non-floater/i.test(p.policy.policyType) ? 'individual sum insured' : 'family floater'}</Text>
@@ -100,7 +100,7 @@ export default function PolicyScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <View style={styles.sectionIcon}><Icon name="file" size={20} color={Colors.primary} /></View>
+            <View style={[styles.sectionIcon, { backgroundColor: Colors.teal }]}><Icon name="file" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Policy Terms & Documents</Text>
               <Text style={styles.sectionSummary}>{docs.length ? `${docs.length} document${docs.length === 1 ? '' : 's'} shared by your broker` : 'No documents shared for this policy yet'}</Text>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   tabTextActive: { color: Colors.white },
   hero: { backgroundColor: Colors.navyDark, borderRadius: Radius.xl, padding: Spacing.lg, marginBottom: Spacing.base, ...Shadow.md },
   heroRow: { flexDirection: 'row', gap: Spacing.base, marginBottom: Spacing.md },
-  heroLabel: { width: 110, color: Colors.mint, fontSize: Typography.sm, fontWeight: '600', lineHeight: 20 },
+  heroLabel: { width: 110, color: Colors.gold, fontSize: Typography.sm, fontWeight: '600', lineHeight: 20 },
   heroValue: { flex: 1, color: Colors.white, fontSize: Typography.sm, fontWeight: '700', lineHeight: 20 },
   section: { backgroundColor: Colors.white, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.divider, marginBottom: Spacing.md, ...Shadow.sm, overflow: 'hidden' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.base },
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   sectionSummary: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
   sectionBody: { borderTopWidth: 1, borderTopColor: Colors.divider, padding: Spacing.base, backgroundColor: Colors.background },
   track: { height: 8, backgroundColor: Colors.divider, borderRadius: 4, overflow: 'hidden', marginBottom: Spacing.base },
-  trackFill: { height: 8, backgroundColor: Colors.accent, borderRadius: 4 },
+  trackFill: { height: 8, backgroundColor: Colors.rose, borderRadius: 4 },
   statsRow: { flexDirection: 'row', gap: Spacing.md },
   statLabel: { fontSize: 10.5, fontWeight: '700', color: Colors.textTertiary, letterSpacing: 0.8 },
   statValue: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary, marginTop: 2 },

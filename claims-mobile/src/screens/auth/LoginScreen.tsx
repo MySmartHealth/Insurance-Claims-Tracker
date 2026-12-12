@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
   brandSection: { alignItems: 'center', paddingTop: Spacing.xl, marginBottom: Spacing.xl },
   logoMark: { width: 168, height: 72, marginBottom: Spacing.md },
-  appName: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.primary, letterSpacing: -0.5, marginBottom: Spacing.xs },
+  appName: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.teal, letterSpacing: -0.5, marginBottom: Spacing.xs },
   tagline: { fontSize: Typography.base, color: Colors.textSecondary },
   card: { backgroundColor: Colors.white, borderRadius: Radius.xl, padding: Spacing.xl, ...Shadow.md, borderWidth: 1, borderColor: Colors.divider },
   cardTitle: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary },

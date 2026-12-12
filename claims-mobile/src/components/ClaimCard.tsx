@@ -26,8 +26,9 @@ export const statusStyle = (status: string) =>
 
 export default function ClaimCard({ row, onPress }: { row: ClaimRow; onPress: () => void }) {
   const s = statusStyle(row.status);
+  const edge = /cashless/i.test(row.mode) ? Colors.sapphire : /reimb/i.test(row.mode) ? Colors.rose : Colors.primary;
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.75}>
+    <TouchableOpacity style={[styles.card, { borderLeftWidth: 5, borderLeftColor: edge }]} onPress={onPress} activeOpacity={0.75}>
       <View style={styles.topRow}>
         <Text style={styles.ref} numberOfLines={1}>
           {row.reference} <Text style={styles.dot}>•</Text> {row.mode}

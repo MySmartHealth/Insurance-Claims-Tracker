@@ -38,11 +38,11 @@ export default function DashboardScreen() {
   const dependants = Math.max(family.length - 1, 0);
   const balancePct = main?.coverage?.sumInsured ? Math.max(0, Math.min(1, main.coverage.balanceSumInsured / main.coverage.sumInsured)) : 1;
 
-  const services: { icon: IconName; title: string; subtitle: string; onPress: () => void }[] = [
-    { icon: 'card', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards') },
-    { icon: 'hospital', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals') },
-    { icon: 'plus', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim') },
-    { icon: 'pulse', title: 'Track Claims', subtitle: `${totalClaims} Claims / ${paidClaims} Settled`, onPress: () => navigation.navigate('Claims') },
+  const services: { icon: IconName; title: string; subtitle: string; onPress: () => void; tint: string; color: string }[] = [
+    { icon: 'card', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, color: Colors.primary },
+    { icon: 'hospital', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals'), tint: '#EAF2FC', color: Colors.sapphire },
+    { icon: 'plus', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim'), tint: Colors.softRose, color: Colors.rose },
+    { icon: 'pulse', title: 'Track Claims', subtitle: `${totalClaims} Claims / ${paidClaims} Settled`, onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight, color: Colors.teal },
   ];
 
   return (
@@ -108,14 +108,18 @@ export default function DashboardScreen() {
 
         {others.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.otherRow} style={{ flexGrow: 0 }}>
-            {others.map((p) => (
-              <TouchableOpacity key={p.policy.policyNumber} style={styles.otherCard} onPress={() => navigation.navigate('Policy')} activeOpacity={0.8}>
+            {others.map((p) => {
+              const kind = policyKindLabel(p.policy.productName, p.policy.policyType);
+              const bg = /OPD/.test(kind) ? Colors.rose : /Accident/.test(kind) ? Colors.sapphire : /Top-up/.test(kind) ? Colors.primary : Colors.navy;
+              return (
+              <TouchableOpacity key={p.policy.policyNumber} style={[styles.otherCard, { backgroundColor: bg, borderColor: bg }]} onPress={() => navigation.navigate('Policy')} activeOpacity={0.8}>
                 <Text style={styles.otherKind}>{policyKindLabel(p.policy.productName, p.policy.policyType).toUpperCase()}</Text>
                 <Text style={styles.otherName} numberOfLines={1}>{p.policy.productName}</Text>
                 <Text style={styles.otherSum}>{formatINR(p.coverage.sumInsured)}</Text>
                 <Text style={styles.otherMeta}>Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
               </TouchableOpacity>
-            ))}
+              );
+            })}
           </ScrollView>
         )}
 
@@ -125,9 +129,9 @@ export default function DashboardScreen() {
         </View>
         <View style={styles.grid}>
           {services.map((s) => (
-            <TouchableOpacity key={s.title} style={styles.tile} onPress={s.onPress} activeOpacity={0.8}>
-              <View style={styles.tileIcon}>
-                <Icon name={s.icon} size={22} color={Colors.primary} />
+            <TouchableOpacity key={s.title} style={[styles.tile, { backgroundColor: s.tint, borderColor: s.tint }]} onPress={s.onPress} activeOpacity={0.8}>
+              <View style={[styles.tileIcon, { backgroundColor: s.color }]}>
+                <Icon name={s.icon} size={22} color={Colors.white} />
               </View>
               <Text style={styles.tileTitle}>{s.title}</Text>
               <Text style={styles.tileSub}>{s.subtitle}</Text>
@@ -136,7 +140,7 @@ export default function DashboardScreen() {
         </View>
 
         <TouchableOpacity style={styles.rowCard} onPress={() => navigation.navigate('Policy')} activeOpacity={0.8}>
-          <View style={styles.rowIcon}><Icon name="shield" size={22} color={Colors.primary} /></View>
+          <View style={[styles.rowIcon, { backgroundColor: Colors.primary }]}><Icon name="shield" size={22} color={Colors.white} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Policy Coverage & Sub-limits</Text>
             <Text style={styles.rowSub}>Sum insured, members, documents & terms</Text>
@@ -145,7 +149,7 @@ export default function DashboardScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.rowCard} onPress={() => navigation.navigate('Escalation')} activeOpacity={0.8}>
-          <View style={styles.rowIcon}><Icon name="users" size={22} color={Colors.primary} /></View>
+          <View style={[styles.rowIcon, { backgroundColor: Colors.rose }]}><Icon name="users" size={22} color={Colors.white} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Communication & Escalation</Text>
             <Text style={styles.rowSub}>Your broker and TPA contacts for each policy</Text>
@@ -186,18 +190,18 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 40 },
   hero: { backgroundColor: Colors.navy, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, borderBottomLeftRadius: Radius.xxl, borderBottomRightRadius: Radius.xxl },
   heroTop: { flexDirection: 'row', alignItems: 'center', paddingTop: Spacing.md, marginBottom: Spacing.lg, gap: Spacing.sm },
-  corporate: { color: Colors.mint, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
+  corporate: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
   hello: { color: Colors.white, fontSize: Typography.xl, fontWeight: '800', marginTop: 2 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: Colors.mint, fontWeight: '800', fontSize: Typography.sm },
+  avatarText: { color: Colors.gold, fontWeight: '800', fontSize: Typography.sm },
   policyCard: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: Radius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   policyHead: { flexDirection: 'row', alignItems: 'center' },
   policyLabel: { color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: '600', letterSpacing: 0.8 },
   policyNumber: { color: Colors.white, fontSize: Typography.base, fontWeight: '700', marginTop: 4, fontFamily: 'monospace', letterSpacing: 0.4 },
-  activePill: { backgroundColor: 'rgba(60,201,176,0.18)', paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full },
+  activePill: { backgroundColor: 'rgba(194,161,89,0.22)', paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full },
   inactivePill: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  activeText: { color: Colors.mint, fontWeight: '700', fontSize: Typography.xs },
+  activeText: { color: Colors.gold, fontWeight: '700', fontSize: Typography.xs },
   policyDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.12)', marginVertical: Spacing.base },
   policyAmounts: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   amountLabel: { color: 'rgba(255,255,255,0.75)', fontSize: Typography.sm, marginBottom: 4 },
@@ -208,13 +212,13 @@ const styles = StyleSheet.create({
   policyFootText: { color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs },
   otherRow: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.base, gap: Spacing.md },
   otherCard: { width: 170, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
-  otherKind: { fontSize: 10, fontWeight: '700', color: Colors.accent, letterSpacing: 0.8 },
-  otherName: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary, marginTop: 4 },
-  otherSum: { fontSize: Typography.lg, fontWeight: '800', color: Colors.textPrimary, marginTop: Spacing.sm },
-  otherMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  otherKind: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.8)', letterSpacing: 0.8 },
+  otherName: { fontSize: Typography.sm, fontWeight: '700', color: Colors.white, marginTop: 4 },
+  otherSum: { fontSize: Typography.lg, fontWeight: '800', color: Colors.white, marginTop: Spacing.sm },
+  otherMeta: { fontSize: Typography.xs, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, marginTop: Spacing.xl, marginBottom: Spacing.md },
   sectionTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, letterSpacing: 1.2 },
-  sectionMeta: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: '500' },
+  sectionMeta: { fontSize: Typography.xs, color: Colors.rose, fontWeight: '700', backgroundColor: Colors.softRose, paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: Spacing.lg, gap: Spacing.md },
   tile: { width: '47.5%', backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   tileIcon: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md },
@@ -229,7 +233,7 @@ const styles = StyleSheet.create({
   familyTitle: { flex: 1, fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
   link: { color: Colors.accent, fontWeight: '700', fontSize: Typography.sm },
   chips: { gap: Spacing.sm },
-  chip: { backgroundColor: Colors.surface, borderRadius: Radius.md, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, minWidth: 110 },
+  chip: { backgroundColor: Colors.lavender, borderRadius: Radius.md, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, minWidth: 110 },
   chipName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
   chipMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   familyHint: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.md },

@@ -29,7 +29,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#1F6E68"
+          "color": "#5547B8"
         }
       ],
       "expo-sharing"
