@@ -10,6 +10,7 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { formatDateShort, initials, titleCase } from '../../utils/format';
 import { getPushToken } from '../../services/notifications';
 
@@ -67,10 +68,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
-        <Text style={styles.title}>My Profile</Text>
-      </View>
+      <ScreenHero title="My Profile" subtitle="Personal details, contact & enrolled members" spot="profile" tone="indigo" compact onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.avatarContainer}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name) || '?'}</Text></View>

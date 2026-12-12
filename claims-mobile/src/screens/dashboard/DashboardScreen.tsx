@@ -9,6 +9,7 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon, { IconName } from '../../components/Icon';
 import { HeroFamilyShield, HeroBlobs, IconBadge, BadgeTone } from '../../components/Illustrations';
 import GlassCard from '../../components/GlassCard';
+import { TileArt } from '../../components/Spots';
 import { formatINR, formatDateShort, initials, titleCase } from '../../utils/format';
 import { BRAND } from '../../config/brand';
 import { openWellnessApp } from '../wellness/WellnessScreen';
@@ -47,11 +48,11 @@ export default function DashboardScreen() {
   const balancePct = main?.coverage?.sumInsured ? Math.max(0, Math.min(1, main.coverage.balanceSumInsured / main.coverage.sumInsured)) : 1;
   const firstName = titleCase(member?.name || '').split(' ')[0];
 
-  const services: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void; tint: string }[] = [
-    { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender },
-    { icon: 'hospital', tone: 'sapphire', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals'), tint: '#EAF2FC' },
-    { icon: 'plus', tone: 'rose', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim'), tint: Colors.softRose },
-    { icon: 'pulse', tone: 'teal', title: 'Track Claims', subtitle: `${totalClaims} Claims / ${paidClaims} Settled`, onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight },
+  const services: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void; tint: string; art: 'card' | 'hospital' | 'claim' | 'track' }[] = [
+    { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, art: 'card' },
+    { icon: 'hospital', tone: 'sapphire', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals'), tint: '#EAF2FC', art: 'hospital' },
+    { icon: 'plus', tone: 'rose', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim'), tint: Colors.softRose, art: 'claim' },
+    { icon: 'pulse', tone: 'teal', title: 'Track Claims', subtitle: `${totalClaims} Claims / ${paidClaims} Settled`, onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight, art: 'track' },
   ];
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
@@ -156,6 +157,7 @@ export default function DashboardScreen() {
         <View style={styles.grid}>
           {services.map((s) => (
             <TouchableOpacity key={s.title} style={[styles.tile, { backgroundColor: s.tint }]} onPress={s.onPress} activeOpacity={0.85}>
+              <View style={styles.tileArt} pointerEvents="none"><TileArt kind={s.art} size={84} /></View>
               <IconBadge icon={s.icon} tone={s.tone} size={46} style={{ marginBottom: Spacing.md }} />
               <Text style={styles.tileTitle}>{s.title}</Text>
               <Text style={styles.tileSub}>{s.subtitle}</Text>
@@ -255,7 +257,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, letterSpacing: 1.2 },
   sectionMeta: { fontSize: Typography.xs, color: Colors.rose, fontWeight: '700', backgroundColor: Colors.softRose, paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: Spacing.lg, gap: Spacing.md },
-  tile: { width: '47.5%', borderRadius: Radius.lg, padding: Spacing.base, ...Shadow.sm },
+  tile: { width: '47.5%', borderRadius: Radius.lg, padding: Spacing.base, overflow: 'hidden', ...Shadow.sm },
+  tileArt: { position: 'absolute', right: -10, top: -8 },
   tileTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary, marginBottom: 2 },
   tileSub: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 16 },
   familyCard: { marginHorizontal: Spacing.lg, marginTop: Spacing.base, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },

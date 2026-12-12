@@ -6,6 +6,7 @@ import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { relationLabel, policyKindLabel } from '../../services/member';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { formatINR, formatDateShort, titleCase } from '../../utils/format';
 import { MODULAR_OPTIONS, MODULAR_BENEFITS, isModularPolicy } from '../../data/modularOptions';
 
@@ -34,8 +35,7 @@ export default function PolicyScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>Policy Coverage & Limits</Text>
-        <Text style={styles.subtitle}>Your corporate benefits at {titleCase(p.policy.corporate)}</Text>
+        <ScreenHero title="Policy Coverage & Limits" subtitle={`Your corporate benefits at ${titleCase(p.policy.corporate)}`} spot="policy" tone="indigo" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
 
         {policies.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>

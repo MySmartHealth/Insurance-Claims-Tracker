@@ -8,6 +8,7 @@ import { notifyStatusChanges } from '../../services/notifications';
 import { ApiClaim, ClaimIntimation } from '../../types/api';
 import ClaimCard, { ClaimRow } from '../../components/ClaimCard';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { EmptyClaims } from '../../components/Illustrations';
 import { Colors, Spacing, Typography, Radius, Glass, Shadow } from '../../theme';
 import { formatINR, titleCase } from '../../utils/format';
@@ -78,8 +79,7 @@ export default function ClaimsListScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Claims Center</Text>
-        <Text style={styles.subtitle}>Intimate new claims or track status</Text>
+        <ScreenHero title="Claims Center" subtitle="Intimate new claims or track status" spot="claims" tone="indigo" compact style={{ marginHorizontal: 0, marginTop: 0, marginBottom: 0 }} />
         <View style={styles.segment}>
           <View style={[styles.segmentBtn, styles.segmentActive]}>
             <Text style={[styles.segmentText, styles.segmentTextActive]}>Track Claims ({rows.length})</Text>

@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../services/api';
 import { PolicyEscalation, EscalationContact } from '../../types/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { BRAND } from '../../config/brand';
 
 export default function EscalationScreen() {
@@ -20,13 +21,7 @@ export default function EscalationScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Communication & Escalation</Text>
-          <Text style={styles.subtitle}>Your contact person for each policy</Text>
-        </View>
-      </View>
+      <ScreenHero title="Communication & Escalation" subtitle="Your contact person for each policy" spot="support" tone="sapphire" compact onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!items && !error && <ActivityIndicator color={Colors.primary} style={{ marginTop: Spacing.xl }} />}
         {error && <Text style={styles.error}>{error}</Text>}

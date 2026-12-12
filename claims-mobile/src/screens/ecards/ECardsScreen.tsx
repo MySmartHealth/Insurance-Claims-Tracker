@@ -10,6 +10,8 @@ import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import Button from '../../components/Button';
+import ScreenHero from '../../components/ScreenHero';
+import { CardPattern } from '../../components/Spots';
 import { formatDateShort, titleCase, toBase64 } from '../../utils/format';
 
 export default function ECardsScreen() {
@@ -73,10 +75,7 @@ export default function ECardsScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>E-Cards</Text>
-        <Text style={styles.subtitle}>Digital TPA health IDs for every covered member</Text>
-      </View>
+      <ScreenHero title="E-Cards" subtitle="Digital TPA health IDs for every covered member" spot="card" tone="violet" compact />
 
       {policies.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
@@ -104,6 +103,7 @@ export default function ECardsScreen() {
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none"><CardPattern /></View>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.insurer}>{(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   tabSmallText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary },
   tabSmallTextActive: { color: '#8A6D2A' },
   body: { paddingHorizontal: Spacing.lg, paddingBottom: 110 },
-  card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, ...Shadow.lg },
+  card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, overflow: 'hidden', ...Shadow.lg },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   insurer: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
   tpa: { color: Colors.white, fontSize: Typography.base, fontWeight: '700', marginTop: 2 },

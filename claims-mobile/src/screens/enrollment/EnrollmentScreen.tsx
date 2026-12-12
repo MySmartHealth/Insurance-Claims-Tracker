@@ -11,6 +11,7 @@ import Icon from '../../components/Icon';
 import Button from '../../components/Button';
 import Input from '../../components/Input';
 import { IconBadge } from '../../components/Illustrations';
+import Spot from '../../components/Spots';
 import { formatINR, formatDateShort, titleCase } from '../../utils/format';
 
 const STEPS = ['Family', 'Add-ons', 'Review'];
@@ -117,7 +118,7 @@ export default function EnrollmentScreen() {
           {!data && !error && <ActivityIndicator color={Colors.primary} style={{ marginTop: Spacing.xl }} />}
           {(error || data) && (
             <View style={styles.closedCard}>
-              <IconBadge icon="shield" tone={data?.window_status === 'upcoming' ? 'sapphire' : 'gold'} size={52} iconSize={24} />
+              <Spot name="enrol" size={120} />
               <Text style={styles.closedTitle}>{error ? 'Enrolment unavailable' : data?.window_status === 'upcoming' ? 'Enrolment opens soon' : 'Enrolment window is closed'}</Text>
               <Text style={styles.closedBody}>{error || data?.window_message || 'There is no open enrolment window for you right now.'}</Text>
               {last && (

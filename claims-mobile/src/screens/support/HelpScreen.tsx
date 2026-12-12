@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { FAQ } from '../../data/faq';
 import { askConcierge } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
@@ -51,13 +52,7 @@ export default function HelpScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Help & FAQ</Text>
-          <Text style={styles.subtitle}>Quick answers about your e-card, claims, cover and more</Text>
-        </View>
-      </View>
+      <ScreenHero title="Help & FAQ" subtitle="Quick answers about your e-card, claims, cover and more" spot="search" tone="gold" compact onBack={() => navigation.goBack()} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

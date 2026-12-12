@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import Button from '../../components/Button';
+import Spot from '../../components/Spots';
 import { BRAND } from '../../config/brand';
 
 // Opens the wellness partner app; falls back to its store page when the app
@@ -29,7 +30,7 @@ export default function WellnessScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.card}>
-        <View style={styles.icon}><Icon name="pulse" size={28} color={Colors.white} /></View>
+        <Spot name="wellness" size={130} />
         <Text style={styles.title}>Wellness & OPD benefits</Text>
         <Text style={styles.body}>
           Doctor consultations, lab tests, pharmacy discounts and wellness programmes are in the partner app.

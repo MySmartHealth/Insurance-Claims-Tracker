@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollVi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
+import ScreenHero from '../../components/ScreenHero';
 import { EmptyHospitals } from '../../components/Illustrations';
 import { searchHospitals } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
@@ -61,8 +62,7 @@ export default function HospitalsScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
-            <Text style={styles.title}>Cashless Network Hospitals</Text>
-            <Text style={styles.subtitle}>Search the insurer's empanelled hospitals across India</Text>
+            <ScreenHero title="Cashless Network Hospitals" subtitle="Search the insurer's empanelled hospitals across India" spot="hospital" tone="sapphire" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
             <View style={styles.search}>
               <Icon name="search" size={20} color={Colors.textTertiary} />
               <TextInput style={styles.searchInput} placeholder="Hospital name, area or city..." placeholderTextColor={Colors.textTertiary} value={search} onChangeText={setSearch} returnKeyType="search" />
