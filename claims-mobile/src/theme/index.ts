@@ -12,6 +12,9 @@ export const Colors = {
   primaryMid: '#1F6E68',     // Mid teal
   accent: '#1F6E68',         // W2W teal — CTAs only
   gold: '#C2A159',           // W2W gold — highlights
+  navy: '#0E2A47',           // Hero cards (policy / e-card)
+  navyDark: '#071A2E',
+  mint: '#3CC9B0',           // Highlight text on navy
   accentLight: '#E8F2F1',    // Teal tint backgrounds
   primaryLighter: '#E1EEEC', // Light teal tint backgrounds
 

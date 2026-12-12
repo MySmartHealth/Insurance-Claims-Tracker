@@ -16,11 +16,13 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
+import { buildDefaultPolicy, buildEmployeeId, buildGmcPolicyNumber, buildSelfMember } from '../../data/policyDefaults';
 
 export default function RegisterScreen({ navigation }: any) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [company, setCompany] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const setUser = useAuthStore((s) => s.setUser);
@@ -33,13 +35,17 @@ export default function RegisterScreen({ navigation }: any) {
     setLoading(true);
     try {
       const result = await registerUser(email, password);
-      const policyNumber = `POL-${Math.random().toString(36).substr(2, 8).toUpperCase()}`;
+      const policyNumber = buildGmcPolicyNumber();
       const newUser = {
         id: result.user.uid,
         name,
         email,
         phone,
         policyNumber,
+        corporate: company.trim() || 'Your Company',
+        employeeId: buildEmployeeId(),
+        policy: buildDefaultPolicy(policyNumber),
+        members: [buildSelfMember(name.trim())],
       };
       await setDoc(doc(db, 'users', result.user.uid), newUser);
       setUser(newUser);
@@ -70,6 +76,8 @@ export default function RegisterScreen({ navigation }: any) {
             <Input label="Email Address" value={email} onChangeText={setEmail}
               keyboardType="email-address" autoCapitalize="none"
               placeholder="you@example.com" icon="✉️" />
+            <Input label="Company / Employer" value={company} onChangeText={setCompany}
+              placeholder="e.g. Acme Technologies Pvt Ltd" icon="🏢" />
             <Input label="Phone Number" value={phone} onChangeText={setPhone}
               keyboardType="phone-pad" placeholder="+1 234 567 8900" icon="📱" />
             <Input label="Password" value={password} onChangeText={setPassword}
@@ -78,7 +86,7 @@ export default function RegisterScreen({ navigation }: any) {
             <View style={styles.policyNote}>
               <Text style={styles.policyIcon}>ℹ️</Text>
               <Text style={styles.policyText}>
-                A policy number will be automatically assigned to your account.
+                Your group mediclaim policy and e-card are set up automatically. HR enrolment data will sync dependants.
               </Text>
             </View>
 

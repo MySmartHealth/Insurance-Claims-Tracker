@@ -18,6 +18,7 @@ import {
   addDoc,
   updateDoc,
   getDoc,
+  setDoc,
   onSnapshot,
   query,
   where,
@@ -30,7 +31,8 @@ import {
   uploadBytesResumable,
   getDownloadURL,
 } from 'firebase/storage';
-import { Claim, Message } from '../types';
+import { Claim, Message, User } from '../types';
+import { withPolicyDefaults } from '../data/policyDefaults';
 
 //Firebase config
 const firebaseConfig = {
@@ -66,6 +68,24 @@ export const resetPassword = (email: string) => sendPasswordResetEmail(auth, ema
 
 export const onAuthChange = (callback: (user: FirebaseUser | null) => void) =>
   onAuthStateChanged(auth, callback);
+
+// Users
+
+// Loads the user profile and, for accounts created before the GMC fields
+// existed, fills in policy / members / employeeId once and saves them so every
+// screen shows the same values.
+export const loadUserWithDefaults = async (uid: string): Promise<User | null> => {
+  const snap = await getDoc(doc(db, 'users', uid));
+  if (!snap.exists()) return null;
+  const stored = { id: uid, ...(snap.data() as Omit<User, 'id'>) } as User;
+  const complete = withPolicyDefaults(stored);
+  const missing = !stored.policy || !stored.members?.length || !stored.employeeId || !stored.corporate;
+  if (missing) {
+    const { id, ...rest } = complete;
+    await setDoc(doc(db, 'users', uid), rest, { merge: true });
+  }
+  return complete;
+};
 
 // Claims
 

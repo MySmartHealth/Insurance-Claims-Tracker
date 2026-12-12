@@ -3,16 +3,20 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, Spacing, Radius } from '../theme';
+import { Colors, Typography } from '../theme';
 import { useAuthStore } from '../store/useAuthStore';
+import Icon, { IconName } from '../components/Icon';
 
 // Screens
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import DashboardScreen from '../screens/dashboard/DashboardScreen';
+import ECardsScreen from '../screens/ecards/ECardsScreen';
 import ClaimsListScreen from '../screens/claims/ClaimsListScreen';
 import ClaimDetailScreen from '../screens/claims/ClaimDetailScreen';
 import NewClaimScreen from '../screens/claims/NewClaimScreen';
+import HospitalsScreen from '../screens/hospitals/HospitalsScreen';
+import PolicyScreen from '../screens/policy/PolicyScreen';
 import ChatScreen from '../screens/chat/ChatScreen';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -26,68 +30,40 @@ export type RootStackParamList = {
   ClaimDetail: { claimId: string };
   NewClaim: { preselectedType?: string } | undefined;
   Chat: { claimId: string; claimTitle: string };
+  Notifications: undefined;
+  Profile: undefined;
 };
 
 export type TabParamList = {
-  Dashboard: undefined;
+  Home: undefined;
+  ECards: undefined;
   Claims: undefined;
-  Notifications: undefined;
-  Profile: undefined;
+  Hospitals: undefined;
+  Policy: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-// ─── Tab Icon — text labels only, no emojis ───────────────
+// ─── Tabs ─────────────────────────────────────────────────
 
-const TAB_ICONS: Record<string, string> = {
-  Dashboard: 'Home',
-  Claims: 'Claims',
-  Notifications: 'Alerts',
-  Profile: 'Profile',
-};
+const TABS: { name: keyof TabParamList; label: string; icon: IconName; component: React.ComponentType<any> }[] = [
+  { name: 'Home', label: 'Home', icon: 'home', component: DashboardScreen },
+  { name: 'ECards', label: 'E-Cards', icon: 'card', component: ECardsScreen },
+  { name: 'Claims', label: 'Claims', icon: 'file', component: ClaimsListScreen },
+  { name: 'Hospitals', label: 'Hospitals', icon: 'hospital', component: HospitalsScreen },
+  { name: 'Policy', label: 'Policy', icon: 'shield', component: PolicyScreen },
+];
 
-// Small geometric icon drawn with Views — no emoji, no icon library needed
-function TabIcon({ name, focused }: { name: string; focused: boolean }) {
-  const icons: Record<string, React.ReactNode> = {
-    Dashboard: (
-      <View style={[tabIconStyles.homeGrid, focused && tabIconStyles.active]}>
-        <View style={tabIconStyles.homeTop} />
-        <View style={tabIconStyles.homeBottom} />
-      </View>
-    ),
-    Claims: (
-      <View style={[tabIconStyles.listWrap, focused && tabIconStyles.active]}>
-        <View style={tabIconStyles.listLine} />
-        <View style={[tabIconStyles.listLine, { width: 14 }]} />
-        <View style={[tabIconStyles.listLine, { width: 18 }]} />
-      </View>
-    ),
-    Notifications: (
-      <View style={[tabIconStyles.bell, focused && tabIconStyles.active]}>
-        <View style={tabIconStyles.bellTop} />
-        <View style={tabIconStyles.bellBottom} />
-      </View>
-    ),
-    Profile: (
-      <View style={[tabIconStyles.profileWrap, focused && tabIconStyles.active]}>
-        <View style={tabIconStyles.profileHead} />
-        <View style={tabIconStyles.profileBody} />
-      </View>
-    ),
-  };
-
+function TabItem({ label, icon, focused }: { label: string; icon: IconName; focused: boolean }) {
+  const color = focused ? Colors.primary : Colors.textTertiary;
   return (
     <View style={tabStyles.tabItem}>
-      {icons[name]}
-      <Text style={[tabStyles.tabLabel, focused && tabStyles.tabLabelActive]}>
-        {TAB_ICONS[name]}
-      </Text>
+      <Icon name={icon} size={22} color={color} strokeWidth={focused ? 2.1 : 1.7} />
+      <Text style={[tabStyles.tabLabel, focused && tabStyles.tabLabelActive]}>{label}</Text>
     </View>
   );
 }
-
-// ─── Main Tabs ────────────────────────────────────────────
 
 function MainTabs() {
   return (
@@ -98,19 +74,14 @@ function MainTabs() {
         tabBarShowLabel: false,
       }}
     >
-      {(['Dashboard', 'Claims', 'Notifications', 'Profile'] as const).map((name) => (
+      {TABS.map((tab) => (
         <Tab.Screen
-          key={name}
-          name={name}
-          component={
-            name === 'Dashboard' ? DashboardScreen :
-            name === 'Claims' ? ClaimsListScreen :
-            name === 'Notifications' ? NotificationsScreen :
-            ProfileScreen
-          }
+          key={tab.name}
+          name={tab.name}
+          component={tab.component}
           options={{
             tabBarIcon: ({ focused }: { focused: boolean }) => (
-              <TabIcon name={name} focused={focused} />
+              <TabItem label={tab.label} icon={tab.icon} focused={focused} />
             ),
           }}
         />
@@ -119,36 +90,27 @@ function MainTabs() {
   );
 }
 
-// ─── Root Navigator ───────────────────────────────────────
+// ─── Root ─────────────────────────────────────────────────
 
 export default function Navigation() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isLoading = useAuthStore((s) => s.isLoading);
-
-  if (isLoading) return null;
 
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
+        {isAuthenticated ? (
           <>
-            <Stack.Screen name="Auth" component={LoginScreen} />
-            <Stack.Screen name="Register" component={RegisterScreen} />
+            <Stack.Screen name="Main" component={MainTabs} />
+            <Stack.Screen name="ClaimDetail" component={ClaimDetailScreen} />
+            <Stack.Screen name="NewClaim" component={NewClaimScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="Chat" component={ChatScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Profile" component={ProfileScreen} />
           </>
         ) : (
           <>
-            <Stack.Screen name="Main" component={MainTabs} />
-            <Stack.Screen
-              name="ClaimDetail"
-              component={ClaimDetailScreen}
-              options={{ presentation: 'card' }}
-            />
-            <Stack.Screen
-              name="NewClaim"
-              component={NewClaimScreen}
-              options={{ presentation: 'modal' }}
-            />
-            <Stack.Screen name="Chat" component={ChatScreen} />
+            <Stack.Screen name="Auth" component={LoginScreen} />
+            <Stack.Screen name="Register" component={RegisterScreen} />
           </>
         )}
       </Stack.Navigator>
@@ -156,68 +118,27 @@ export default function Navigation() {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────
-
 const tabStyles = StyleSheet.create({
   tabBar: {
     backgroundColor: Colors.white,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    height: 82,
-    paddingBottom: 10,
-    paddingTop: 10,
+    borderTopColor: Colors.divider,
+    height: 74,
+    paddingTop: 6,
   },
   tabItem: {
     alignItems: 'center',
-    gap: 5,
-    width: 56,
+    justifyContent: 'center',
+    width: 72,
+    gap: 4,
   },
   tabLabel: {
-    fontSize: 10,
-    color: Colors.textTertiary,
+    fontSize: Typography.xs,
     fontWeight: '500',
-    letterSpacing: 0.2,
+    color: Colors.textTertiary,
   },
   tabLabelActive: {
     color: Colors.primary,
     fontWeight: '700',
-  },
-});
-
-// Geometric micro-icons drawn with Views
-const IC = { color: Colors.textTertiary, activeColor: Colors.primary };
-const tabIconStyles = StyleSheet.create({
-  active: { opacity: 1 },
-
-  // Home — 2x2 grid
-  homeGrid: { width: 18, height: 16, flexDirection: 'column', gap: 2, opacity: 0.4 },
-  homeTop: { flex: 1, backgroundColor: Colors.primary, borderRadius: 2 },
-  homeBottom: { flex: 1, backgroundColor: Colors.primary, borderRadius: 2 },
-
-  // List
-  listWrap: { gap: 3, opacity: 0.4 },
-  listLine: { width: 20, height: 2, backgroundColor: Colors.primary, borderRadius: 1 },
-
-  // Bell
-  bell: { alignItems: 'center', gap: 1, opacity: 0.4 },
-  bellTop: {
-    width: 14, height: 12,
-    borderWidth: 2, borderColor: Colors.primary,
-    borderTopLeftRadius: 7, borderTopRightRadius: 7,
-    borderBottomWidth: 0,
-  },
-  bellBottom: { width: 7, height: 2, backgroundColor: Colors.primary, borderRadius: 1 },
-
-  // Profile
-  profileWrap: { alignItems: 'center', gap: 2, opacity: 0.4 },
-  profileHead: {
-    width: 10, height: 10, borderRadius: 5,
-    borderWidth: 2, borderColor: Colors.primary,
-  },
-  profileBody: {
-    width: 16, height: 7,
-    borderTopLeftRadius: 8, borderTopRightRadius: 8,
-    borderWidth: 2, borderColor: Colors.primary,
-    borderBottomWidth: 0,
   },
 });

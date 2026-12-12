@@ -1,13 +1,16 @@
 import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
+import { LogBox } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Navigation from './src/navigation';
 import { useAuthStore } from './src/store/useAuthStore';
-import { onAuthChange, db } from './src/services/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { onAuthChange, loadUserWithDefaults } from './src/services/firebase';
 import { registerForPushNotifications, useNotificationListeners } from './src/services/notifications';
 import * as Notifications from 'expo-notifications';
+
+// Expected on emulators; keeps the dev warning toast off the tab bar.
+LogBox.ignoreLogs(['Push notifications require a physical device']);
 
 export default function App() {
   const setUser = useAuthStore((s) => s.setUser);
@@ -18,12 +21,7 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthChange(async (firebaseUser) => {
       if (firebaseUser) {
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-        if (userDoc.exists()) {
-          setUser({ id: firebaseUser.uid, ...userDoc.data() } as any);
-        } else {
-          setUser(null);
-        }
+        setUser(await loadUserWithDefaults(firebaseUser.uid));
       } else {
         setUser(null);
       }

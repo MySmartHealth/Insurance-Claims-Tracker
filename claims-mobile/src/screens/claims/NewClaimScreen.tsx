@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useAuthStore } from '../../store/useAuthStore';
 import { createClaim, uploadDocument } from '../../services/firebase';
+import { withPolicyDefaults } from '../../data/policyDefaults';
 import {
   Colors,
   Spacing,
@@ -24,7 +25,7 @@ import {
   getClaimTypeColor,
   getClaimTypeLabel,
 } from '../../theme';
-import { ClaimType, Document } from '../../types';
+import { ClaimType, Document, ClaimMode } from '../../types';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import { format } from 'date-fns';
@@ -72,6 +73,11 @@ export default function NewClaimScreen() {
     format(new Date(), 'yyyy-MM-dd')
   );
   const [estimatedAmount, setEstimatedAmount] = useState('');
+  const [mode, setMode] = useState<ClaimMode>('cashless');
+  const [memberId, setMemberId] = useState('self');
+  const [hospitalName, setHospitalName] = useState('');
+  const members = user ? withPolicyDefaults(user).members ?? [] : [];
+  const member = members.find((m) => m.id === memberId) ?? members[0];
   const [documents, setDocuments] = useState<Document[]>([]);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
 
@@ -150,6 +156,11 @@ export default function NewClaimScreen() {
       await createClaim({
         userId: user.id,
         type: claimType,
+        mode,
+        memberId: member?.id,
+        memberName: member?.name,
+        memberRelation: member?.relation,
+        hospitalName,
         title,
         description,
         incidentDate,
@@ -193,7 +204,7 @@ export default function NewClaimScreen() {
   const canProceed = () => {
     if (step === 0) return !!claimType;
     if (step === 1)
-      return title.length > 3 && description.length > 10 && !!estimatedAmount;
+      return title.length > 3 && description.length > 10 && !!estimatedAmount && hospitalName.trim().length > 1;
     return true;
   };
 
@@ -204,7 +215,7 @@ export default function NewClaimScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
           <Text style={styles.closeBtnText}>✕</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New Claim</Text>
+        <Text style={styles.headerTitle}>Intimate Claim</Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -318,6 +329,44 @@ export default function NewClaimScreen() {
               Provide information about the incident
             </Text>
 
+            <Text style={local.fieldLabel}>CLAIM FOR</Text>
+
+            <View style={local.chipRow}>
+
+              {members.map((m) => (
+
+                <TouchableOpacity key={m.id} style={[local.chip, m.id === member?.id && local.chipActive]} onPress={() => setMemberId(m.id)}>
+
+                  <Text style={[local.chipText, m.id === member?.id && local.chipTextActive]}>{m.relation} ({m.name.split(' ')[0]})</Text>
+
+                </TouchableOpacity>
+
+              ))}
+
+            </View>
+
+            <Text style={local.fieldLabel}>CLAIM MODE</Text>
+
+            <View style={local.segment}>
+
+              {(['cashless', 'reimbursement'] as ClaimMode[]).map((m) => (
+
+                <TouchableOpacity key={m} style={[local.segmentBtn, mode === m && local.segmentActive]} onPress={() => setMode(m)}>
+
+                  <Text style={[local.segmentText, mode === m && local.segmentTextActive]}>{m === 'cashless' ? 'Cashless' : 'Reimbursement'}</Text>
+
+                </TouchableOpacity>
+
+              ))}
+
+            </View>
+
+            <Text style={local.modeHint}>
+
+              {mode === 'cashless' ? 'Pre-authorisation request to the TPA for a network hospital.' : 'You paid the bills and want to claim them back.'}
+
+            </Text>
+
             <Input
               label="Claim Title"
               value={title}
@@ -340,6 +389,18 @@ export default function NewClaimScreen() {
                 textAlignVertical="top"
               />
             </View>
+
+            <Input
+
+              label="Hospital / Clinic"
+
+              value={hospitalName}
+
+              onChangeText={setHospitalName}
+
+              placeholder="e.g. Apollo Hospitals, Greams Road, Chennai"
+
+            />
 
             <Input
               label="Date of Incident"
@@ -450,6 +511,9 @@ export default function NewClaimScreen() {
                 label="Type"
                 value={`${getClaimTypeLabel(claimType)} Insurance`}
               />
+              <ReviewRow label="Member" value={member ? `${member.name} (${member.relation})` : '—'} />
+              <ReviewRow label="Mode" value={mode === 'cashless' ? 'Cashless' : 'Reimbursement'} />
+              <ReviewRow label="Hospital" value={hospitalName} />
               <ReviewRow label="Title" value={title} />
               <ReviewRow label="Incident Date" value={incidentDate} />
               <ReviewRow
@@ -948,4 +1012,19 @@ const styles = StyleSheet.create({
   footerNext: {
     flex: 2,
   },
+});
+
+const local = StyleSheet.create({
+  fieldLabel: { fontSize: Typography.xs, fontWeight: '600', color: Colors.textSecondary, marginBottom: Spacing.sm, textTransform: 'uppercase', letterSpacing: 0.6 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.base },
+  chip: { paddingHorizontal: Spacing.base, paddingVertical: 10, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border },
+  chipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
+  chipText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
+  chipTextActive: { color: Colors.white },
+  segment: { flexDirection: 'row', backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 4 },
+  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: Radius.sm },
+  segmentActive: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  segmentText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textSecondary },
+  segmentTextActive: { color: Colors.textPrimary },
+  modeHint: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.sm, marginBottom: Spacing.base },
 });

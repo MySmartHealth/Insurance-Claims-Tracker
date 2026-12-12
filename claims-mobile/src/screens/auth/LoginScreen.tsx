@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { loginUser, db, resetPassword } from '../../services/firebase';
+import { loginUser, db, resetPassword, loadUserWithDefaults } from '../../services/firebase';
+import { withPolicyDefaults, buildGmcPolicyNumber } from '../../data/policyDefaults';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
@@ -67,19 +68,18 @@ export default function LoginScreen({ navigation }: Props) {
     setLoading(true);
     try {
       const result = await loginUser(email, password);
-      const userDoc = await getDoc(doc(db, 'users', result.user.uid));
-      if (userDoc.exists()) {
-        setUser({ id: result.user.uid, ...userDoc.data() } as any);
+      const existing = await loadUserWithDefaults(result.user.uid);
+      if (existing) {
+        setUser(existing);
       } else {
         const newUser = {
           id: result.user.uid,
           name: result.user.displayName || email.split('@')[0],
           email: result.user.email || email,
           phone: '',
-          policyNumber: `POL-${Math.random().toString(36).substr(2, 8).toUpperCase()}`,
-        };
-        await setDoc(doc(db, 'users', result.user.uid), newUser);
-        setUser(newUser);
+          policyNumber: buildGmcPolicyNumber(),
+        };        await setDoc(doc(db, 'users', result.user.uid), withPolicyDefaults(newUser));
+        setUser(withPolicyDefaults(newUser));
       }
     } catch (error: any) {
       Alert.alert('Sign in failed', friendlyAuthError(error));

@@ -5,8 +5,11 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { logoutUser } from '../../services/firebase';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Button from '../../components/Button';
+import Icon from '../../components/Icon';
+import { useNavigation } from '@react-navigation/native';
 
 export default function ProfileScreen() {
+  const navigation = useNavigation<any>();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
 
@@ -26,7 +29,10 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
+          <Icon name="arrow-left" size={24} />
+        </TouchableOpacity>
         <Text style={styles.title}>Profile</Text>
       </View>
       <View style={styles.content}>
@@ -39,6 +45,8 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.infoCard}>
           {[
+            { label: 'Company', value: user?.corporate || 'Not set' },
+            { label: 'Employee ID', value: user?.employeeId || 'Not set' },
             { label: 'Policy Number', value: user?.policyNumber },
             { label: 'Phone', value: user?.phone || 'Not set' },
             { label: 'Email', value: user?.email },

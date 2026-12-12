@@ -1,5 +1,8 @@
 export type ClaimType = 'health' | 'opd';
 
+// Cashless: hospital bills the TPA directly. Reimbursement: member pays and claims back.
+export type ClaimMode = 'cashless' | 'reimbursement';
+
 export type ClaimStatus =
   | 'draft'
   | 'submitted'
@@ -40,6 +43,11 @@ export interface Claim {
   id: string;
   userId: string;
   type: ClaimType;
+  mode?: ClaimMode;
+  memberId?: string;
+  memberName?: string;
+  memberRelation?: Relation;
+  hospitalName?: string;
   title: string;
   description: string;
   incidentDate: string;
@@ -56,12 +64,55 @@ export interface Claim {
   referenceNumber: string;
 }
 
+export type Relation = 'Self' | 'Spouse' | 'Child' | 'Father' | 'Mother';
+
+// A person covered under the family floater
+export interface Member {
+  id: string;
+  name: string;
+  relation: Relation;
+  age?: number;
+  gender?: 'M' | 'F';
+  tpaHealthId: string;
+}
+
+export interface CoverageItem {
+  label: string;
+  value: string;
+}
+
+export interface CoverageSection {
+  id: string;
+  title: string;
+  summary: string;
+  items: CoverageItem[];
+}
+
+// Group mediclaim policy details shown on Home, E-Cards and Policy
+export interface PolicyInfo {
+  number: string;
+  insurer: string;
+  tpa: string;
+  broker: string;
+  sumInsured: number;
+  validFrom: string; // ISO date
+  validTo: string; // ISO date
+  familyDefinition: string;
+  day1Coverage: string;
+  corporateBuffer: string;
+  coverage: CoverageSection[];
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   phone: string;
   policyNumber: string;
+  corporate?: string;
+  employeeId?: string;
+  policy?: PolicyInfo;
+  members?: Member[];
   expoPushToken?: string;
 }
 

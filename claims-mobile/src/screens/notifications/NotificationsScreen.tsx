@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import Icon from '../../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../../services/firebase';
@@ -16,6 +18,7 @@ interface NotifItem {
 }
 
 export default function NotificationsScreen() {
+  const navigation = useNavigation<any>();
   const user = useAuthStore((s) => s.user);
   const [notifications, setNotifications] = useState<NotifItem[]>([]);
 
@@ -38,7 +41,10 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
+          <Icon name="arrow-left" size={24} />
+        </TouchableOpacity>
         <Text style={styles.title}>Notifications</Text>
       </View>
       <FlatList

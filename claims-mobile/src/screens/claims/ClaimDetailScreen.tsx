@@ -13,7 +13,7 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { listenToClaim } from '../../services/firebase';
 import {
   Colors, Spacing, Typography, Radius, Shadow,
-  getStatusColor, getStatusLabel, getClaimTypeIcon, getClaimTypeColor
+  getStatusColor, getStatusLabel, getClaimTypeIcon, getClaimTypeLabel, getClaimTypeColor
 } from '../../theme';
 import { Claim } from '../../types';
 import Button from '../../components/Button';
@@ -169,7 +169,10 @@ export default function ClaimDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Claim Information</Text>
           <View style={styles.detailCard}>
-            <DetailRow label="Type" value={`${getClaimTypeIcon(claim.type)} ${claim.type.charAt(0).toUpperCase() + claim.type.slice(1)}`} />
+            <DetailRow label="Type" value={getClaimTypeLabel(claim.type) + ' Insurance'} />
+            {claim.memberName ? <DetailRow label="Member" value={`${claim.memberName}${claim.memberRelation ? ` (${claim.memberRelation})` : ''}`} /> : null}
+            {claim.mode ? <DetailRow label="Mode" value={claim.mode === 'cashless' ? 'Cashless' : 'Reimbursement'} /> : null}
+            {claim.hospitalName ? <DetailRow label="Hospital" value={claim.hospitalName} /> : null}
             <DetailRow label="Policy Number" value={claim.policyNumber} />
             <DetailRow label="Incident Date" value={format(new Date(claim.incidentDate), 'dd MMMM yyyy')} />
             <DetailRow label="Submitted" value={format(new Date(claim.createdAt), 'dd MMM yyyy')} />
