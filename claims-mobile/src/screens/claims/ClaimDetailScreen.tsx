@@ -54,7 +54,17 @@ export default function ClaimDetailScreen() {
         </View>
 
         {kind === 'intimation' && (
-          <Text style={styles.note}>Status updates from the TPA appear here once the claim is registered. For urgent help use Communication & Escalation.</Text>
+          <>
+            <TouchableOpacity style={styles.uploadCard} onPress={() => navigation.navigate('ClaimDocuments', { claim })} activeOpacity={0.85}>
+              <View style={styles.uploadIcon}><Icon name="download" size={20} color={Colors.white} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.uploadTitle}>Submit bills & documents</Text>
+                <Text style={styles.uploadSub}>Hospital bill, discharge summary, prescriptions, cancelled cheque</Text>
+              </View>
+              <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
+            </TouchableOpacity>
+            <Text style={styles.note}>Status updates from the TPA appear here once the claim is registered. For urgent help use Communication & Escalation.</Text>
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -79,4 +89,8 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: Typography.sm, color: Colors.textSecondary, flex: 1 },
   rowValue: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary, flex: 1.4, textAlign: 'right' },
   note: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.base, lineHeight: 17, textAlign: 'center' },
+  uploadCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginTop: Spacing.lg, borderWidth: 1, borderColor: Colors.divider, borderLeftWidth: 5, borderLeftColor: Colors.rose, ...Shadow.sm },
+  uploadIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.rose, alignItems: 'center', justifyContent: 'center' },
+  uploadTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
+  uploadSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
 });

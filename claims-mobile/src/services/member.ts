@@ -122,6 +122,88 @@ export const getDownloads = async (): Promise<DownloadItem[]> => {
   return Array.isArray(data) ? data : data?.results ?? [];
 };
 
+// ─── Claim documents (reimbursement packet) ────────────────
+
+// Same multipart contract as the employee portal's "File a claim" form.
+export const CLAIM_SUBMIT_PATH = '/api/v3/insurance/ops/prepost-claim/';
+
+export type DocumentType =
+  | 'hospital_bills'
+  | 'discharge_summary'
+  | 'claim_form'
+  | 'investigation'
+  | 'pharmacy_bills'
+  | 'consultations'
+  | 'neft_cheque'
+  | 'other';
+
+export const DOCUMENT_TYPES: { value: DocumentType; label: string; hint: string }[] = [
+  { value: 'hospital_bills', label: 'Hospital bill & receipts', hint: 'Final bill with item-wise break-up and payment receipts' },
+  { value: 'discharge_summary', label: 'Discharge summary', hint: 'If you were admitted' },
+  { value: 'claim_form', label: 'Claim form', hint: 'Filled in and signed' },
+  { value: 'investigation', label: 'Test reports', hint: 'Lab and investigation reports' },
+  { value: 'pharmacy_bills', label: 'Pharmacy bills', hint: 'With the matching prescriptions' },
+  { value: 'consultations', label: 'Prescriptions / consultation notes', hint: 'Doctor prescriptions' },
+  { value: 'neft_cheque', label: 'Cancelled cheque / passbook', hint: 'So the insurer can pay you' },
+  { value: 'other', label: 'Other', hint: 'E-card copy, photo ID, anything else' },
+];
+
+export const UPLOAD_LIMITS = { maxFiles: 12, maxFileMb: 10, maxTotalMb: 25 };
+
+export interface ClaimPacket {
+  policyNumber: string;
+  patientId: string | number;
+  hospitalName: string;
+  admissionDate: string;
+  dischargeDate?: string;
+  diagnosis: string;
+  amount: number;
+  benefit?: string;
+  files: { uri: string; name: string; mimeType: string; type: DocumentType }[];
+}
+
+export const submitClaimPacket = async (p: ClaimPacket) => {
+  const form = new FormData();
+  form.append('policy_number', p.policyNumber);
+  form.append('patient_id', String(p.patientId));
+  form.append('hospital_name', p.hospitalName.trim());
+  form.append('date_of_admission', p.admissionDate);
+  form.append('date_of_discharge', p.dischargeDate || '');
+  form.append('diagnosis', p.diagnosis.trim());
+  if (p.benefit) form.append('benefit', p.benefit);
+  form.append('claim_amount', String(p.amount));
+  for (const f of p.files) {
+    form.append('documents', { uri: f.uri, name: f.name, type: f.mimeType } as any);
+    form.append('document_types', f.type);
+  }
+  const { data } = await api.post(CLAIM_SUBMIT_PATH, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
+  return data;
+};
+
+// ─── Dependants (life-event request, approved by HR) ───────
+
+export type LifeEvent = 'marriage' | 'newborn' | 'adoption' | 'other';
+
+export interface DependantRequest {
+  event_type: LifeEvent;
+  event_date: string; // YYYY-MM-DD
+  InsuredName: string;
+  RELATIONTXT: string; // SPOUSE | SON | DAUGHTER | FATHER | MOTHER ...
+  DOB: string;
+  Gender: 'MALE' | 'FEMALE';
+}
+
+export const submitDependantRequest = async (req: DependantRequest) =>
+  (await api.post('/api/v2/member/dependents/', req)).data;
+
+// ─── Care concierge ────────────────────────────────────────
+
+export const askConcierge = async (message: string, conversationId: string | null) => {
+  const { data } = await api.post('/api/v3/ai-benefits/concierge/chat/', { message, conversation_id: conversationId }, { timeout: 60000 });
+  const reply: string = data?.response || data?.answer || data?.message || 'Sorry — I could not generate a reply.';
+  return { reply, conversation_id: data?.conversation_id as string | undefined };
+};
+
 // ─── Helpers for the UI ───────────────────────────────────
 
 // "EMPLOYEE" -> "Self", "SPOUSE" -> "Spouse", "SON" -> "Son" ...

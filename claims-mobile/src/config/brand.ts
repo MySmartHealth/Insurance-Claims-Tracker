@@ -6,6 +6,10 @@ export const BRAND = {
   insurer: 'ICICI Lombard General Insurance',
   supportEmail: 'claims@way2wealth.com',
   supportPhone: '1800-000-0000',
+  // Wellness tab hands off to the wellness partner app. Set the app's deep link
+  // (opened when installed) and the store page used as a fallback.
+  wellnessAppUrl: 'https://wellness.way2wealth.com/app',
+  wellnessStoreUrl: 'https://play.google.com/store/apps/details?id=com.way2wealth.wellness',
 };
 
 // Defaults applied to a corporate group mediclaim policy until the HR / TPA

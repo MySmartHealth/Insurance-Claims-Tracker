@@ -4,10 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { getClaims, getClaimIntimations } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
+import { notifyStatusChanges } from '../../services/notifications';
 import { ApiClaim, ClaimIntimation } from '../../types/api';
 import ClaimCard, { ClaimRow } from '../../components/ClaimCard';
 import Icon from '../../components/Icon';
-import { Colors, Spacing, Typography, Radius } from '../../theme';
+import { EmptyClaims } from '../../components/Illustrations';
+import { Colors, Spacing, Typography, Radius, Glass, Shadow } from '../../theme';
 import { formatINR, titleCase } from '../../utils/format';
 
 const pick = (obj: any, keys: string[], fallback = '') => {
@@ -56,10 +58,10 @@ export default function ClaimsListScreen() {
         getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
         getClaims().catch(() => ({ results: [] as ApiClaim[] })),
       ]);
-      setRows([
-        ...intimations.results.map(intimationToRow).reverse(),
-        ...claims.results.map(claimToRow),
-      ]);
+      const next = [...intimations.results.map(intimationToRow).reverse(), ...claims.results.map(claimToRow)];
+      setRows(next);
+      // Local notification for any status that changed since the user last looked
+      notifyStatusChanges(next.map((r) => ({ key: r.key, reference: r.reference, status: r.status, title: r.title }))).catch(() => {});
     } catch (e) {
       setError(apiErrorMessage(e, 'Unable to load claims.'));
     } finally {
@@ -99,7 +101,7 @@ export default function ClaimsListScreen() {
         ListEmptyComponent={
           loading ? null : (
             <View style={styles.empty}>
-              <Icon name="file" size={40} color={Colors.textTertiary} />
+              <EmptyClaims size={150} />
               <Text style={styles.emptyTitle}>{error ? 'Could not load claims' : 'No claims found'}</Text>
               <Text style={styles.emptyText}>{error || 'Your claim history will appear here once processed. Intimate a cashless or reimbursement claim to start.'}</Text>
             </View>
@@ -115,12 +117,12 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: Spacing.md },
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
-  segment: { flexDirection: 'row', backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: 4, marginTop: Spacing.base },
+  segment: { flexDirection: 'row', ...Glass.tint, borderRadius: Radius.lg, padding: 4, marginTop: Spacing.base },
   segmentBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: Radius.md },
-  segmentActive: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  segmentActive: { backgroundColor: Colors.white, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', ...Shadow.sm },
   segmentText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textSecondary },
   segmentTextActive: { color: Colors.textPrimary },
-  list: { paddingTop: Spacing.xs, paddingBottom: 80, flexGrow: 1 },
+  list: { paddingTop: Spacing.xs, paddingBottom: 110, flexGrow: 1 },
   empty: { alignItems: 'center', padding: Spacing.xxxl, gap: Spacing.sm },
   emptyTitle: { fontSize: Typography.md, fontWeight: '700', color: Colors.textPrimary },
   emptyText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },

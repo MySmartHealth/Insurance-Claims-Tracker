@@ -3,10 +3,11 @@ import React, { useEffect } from 'react';
 import { LogBox } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import Navigation from './src/navigation';
+import Navigation, { navigationRef } from './src/navigation';
 import { useAuthStore } from './src/store/useAuthStore';
 import { session, setSessionExpiredHandler, apiErrorMessage } from './src/services/api';
 import { getDashboard } from './src/services/member';
+import { registerForPush, addNotificationTapListener } from './src/services/notifications';
 
 LogBox.ignoreLogs(['Push notifications require a physical device']);
 
@@ -15,6 +16,7 @@ export default function App() {
   const setDashboard = useAuthStore((s) => s.setDashboard);
   const setDashboardError = useAuthStore((s) => s.setDashboardError);
   const reset = useAuthStore((s) => s.reset);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   // Restore the saved portal session and load the member dashboard
   useEffect(() => {
@@ -41,6 +43,16 @@ export default function App() {
     })();
     return () => setSessionExpiredHandler(null);
   }, []);
+
+  // Push token + tap handling once signed in
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    registerForPush();
+    const sub = addNotificationTapListener((data) => {
+      if (navigationRef.isReady()) navigationRef.navigate('Main', { screen: data.screen === 'Claims' ? 'Claims' : 'Home' });
+    });
+    return () => sub.remove();
+  }, [isAuthenticated]);
 
   return (
     <SafeAreaProvider>

@@ -11,6 +11,7 @@ import Button from '../../components/Button';
 import Input from '../../components/Input';
 import Icon from '../../components/Icon';
 import { formatDateShort, initials, titleCase } from '../../utils/format';
+import { getPushToken } from '../../services/notifications';
 
 export default function ProfileScreen() {
   const navigation = useNavigation<any>();
@@ -21,8 +22,10 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ EmailId: '', MobileNumber: '', Address: '', Pincode: '' });
+  const [pushToken, setPushToken] = useState<string | null>(null);
 
   useEffect(() => {
+    getPushToken().then(setPushToken).catch(() => {});
     getProfile()
       .then((p) => {
         setProfile(p);
@@ -138,7 +141,27 @@ export default function ProfileScreen() {
                 </View>
               ))}
               {!people.length && <Text style={styles.memberMeta}>No family members added yet.</Text>}
-              <Text style={styles.hint}>To add a spouse, child or parent (marriage, newborn, adoption), raise a request with your HR; it appears here after approval.</Text>
+              <Button label="Request a change (marriage, newborn, adoption)" variant="secondary" onPress={() => navigation.navigate('DependantRequest')} style={{ marginTop: Spacing.md }} />
+              <Text style={styles.hint}>HR reviews the request; the member appears here after approval.</Text>
+            </View>
+
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Help & notifications</Text>
+            </View>
+            <View style={styles.infoCard}>
+              <TouchableOpacity style={styles.infoRow} onPress={() => navigation.navigate('Help')}>
+                <Text style={styles.infoLabel}>Help & FAQ</Text>
+                <Icon name="chevron-right" size={18} color={Colors.textTertiary} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.infoRow} onPress={() => navigation.navigate('Escalation')}>
+                <Text style={styles.infoLabel}>Communication & Escalation</Text>
+                <Icon name="chevron-right" size={18} color={Colors.textTertiary} />
+              </TouchableOpacity>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Claim status alerts</Text>
+                <Text style={styles.infoValue}>{pushToken ? 'Push enabled' : 'On this device'}</Text>
+              </View>
+              {!!pushToken && <Text style={styles.hint} selectable>Device token: {pushToken}</Text>}
             </View>
           </>
         )}

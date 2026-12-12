@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollVi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
+import { EmptyHospitals } from '../../components/Illustrations';
 import { searchHospitals } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { ApiHospital } from '../../types/api';
@@ -108,7 +109,7 @@ export default function HospitalsScreen() {
           </View>
         )}
         ListFooterComponent={loading && items.length ? <ActivityIndicator color={Colors.primary} style={{ margin: Spacing.lg }} /> : null}
-        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><Text style={styles.emptyText}>No hospitals match these filters.</Text></View> : null}
+        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><EmptyHospitals size={140} /><Text style={styles.emptyText}>No hospitals match these filters.</Text></View> : null}
       />
     </SafeAreaView>
   );
@@ -116,7 +117,7 @@ export default function HospitalsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 40 },
+  list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 110 },
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.base, lineHeight: 19 },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.white, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: Spacing.base, height: 52 },

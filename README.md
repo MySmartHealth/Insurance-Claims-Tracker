@@ -16,9 +16,13 @@ The app talks directly to the InsureCorrect / Smart CRM member API (JWT) at `htt
 | Hospitals | `GET /api/v2/member/hospitals/?search=&city=&page=` |
 | E-card PDF | `GET /api/v2/member/ecard/download/?policy_no=&certificate_no=` |
 | Escalation | `GET /api/v2/member/escalation/` |
-| Profile | `GET/PATCH /api/v2/member/profile/`, `GET /api/v2/member/dependents/` |
+| Profile | `GET/PATCH /api/v2/member/profile/`, `GET/POST /api/v2/member/dependents/` (life-event request) |
+| Claim documents | multipart `POST /api/v3/insurance/ops/prepost-claim/` with `documents` + `document_types` (confirm path with InsureCorrect) |
+| Help | `POST /api/v3/ai-benefits/concierge/chat/` (Care Concierge) + in-app FAQ |
 
-Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names live in `claims-mobile/src/config/brand.ts`.
+Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names, and the Wellness partner app links (`wellnessAppUrl`, `wellnessStoreUrl`), live in `claims-mobile/src/config/brand.ts`.
+
+Claim status alerts: the app registers an Expo push token (shown under Profile → Help & notifications) and also raises local notifications when a claim status changes between refreshes. Server-side push needs an endpoint on the portal to store the token.
 
 ## Project layout
 

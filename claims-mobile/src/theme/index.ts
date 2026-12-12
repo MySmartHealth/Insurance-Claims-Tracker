@@ -103,34 +103,18 @@ export const Radius = {
 
 // ─── Shadows ──────────────────────────────────────────────
 export const Shadow = {
-  xs: {
-    shadowColor: '#0A1628',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  sm: {
-    shadowColor: '#0A1628',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  md: {
-    shadowColor: '#0A1628',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-  },
-  lg: {
-    shadowColor: '#0A1628',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.10,
-    shadowRadius: 24,
-    elevation: 8,
-  },
+  // Soft, layered shadows tinted with the brand indigo (iOS-style elevation)
+  xs: { shadowColor: '#24205C', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 6, elevation: 1 },
+  sm: { shadowColor: '#24205C', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 14, elevation: 3 },
+  md: { shadowColor: '#24205C', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.10, shadowRadius: 24, elevation: 6 },
+  lg: { shadowColor: '#24205C', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.16, shadowRadius: 36, elevation: 12 },
+};
+
+// Frosted-glass surfaces (pair with <GlassCard> for real blur)
+export const Glass = {
+  light: { backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)' },
+  dark: { backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)' },
+  tint: { backgroundColor: 'rgba(85,71,184,0.08)', borderWidth: 1, borderColor: 'rgba(85,71,184,0.12)' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────

@@ -8,6 +8,8 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
+import { HeroCare } from '../../components/Illustrations';
+import GlassCard from '../../components/GlassCard';
 import { BRAND } from '../../config/brand';
 
 export default function LoginScreen() {
@@ -79,15 +81,19 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <View style={[styles.blob, { top: -80, right: -60, backgroundColor: Colors.lavender }]} />
+      <View style={[styles.blob, { top: 220, left: -90, backgroundColor: Colors.softRose }]} />
+      <View style={[styles.blob, { bottom: -40, right: -40, width: 180, height: 180, backgroundColor: Colors.tealLight }]} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.brandSection}>
             <Image source={require('../../../assets/logo-mark.png')} style={styles.logoMark} resizeMode="contain" />
             <Text style={styles.appName}>{BRAND.appName}</Text>
             <Text style={styles.tagline}>Your corporate health benefits, one tap away.</Text>
+            <HeroCare width={250} height={140} />
           </View>
 
-          <View style={styles.card}>
+          <GlassCard tone="light" intensity={40} style={styles.card} contentStyle={styles.cardInner}>
             <Text style={styles.cardTitle}>Employee sign in</Text>
             <Text style={styles.cardSubtitle}>Use the login details shared by your HR or broker</Text>
 
@@ -118,7 +124,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <Button label="Sign In" onPress={handleLogin} loading={loading} size="lg" />
-          </View>
+          </GlassCard>
 
           <Text style={styles.helpText}>
             New employee? Your HR team enrols you and shares a Portal Login ID. For help contact {BRAND.supportEmail}.
@@ -161,11 +167,13 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
-  brandSection: { alignItems: 'center', paddingTop: Spacing.xl, marginBottom: Spacing.xl },
+  brandSection: { alignItems: 'center', paddingTop: Spacing.lg, marginBottom: Spacing.lg },
   logoMark: { width: 168, height: 72, marginBottom: Spacing.md },
   appName: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.teal, letterSpacing: -0.5, marginBottom: Spacing.xs },
   tagline: { fontSize: Typography.base, color: Colors.textSecondary },
-  card: { backgroundColor: Colors.white, borderRadius: Radius.xl, padding: Spacing.xl, ...Shadow.md, borderWidth: 1, borderColor: Colors.divider },
+  card: { borderRadius: Radius.xl, ...Shadow.lg },
+  cardInner: { padding: Spacing.xl },
+  blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.9 },
   cardTitle: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary },
   cardSubtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg },
   pickerField: { marginBottom: Spacing.base },

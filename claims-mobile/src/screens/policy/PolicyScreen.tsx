@@ -7,6 +7,7 @@ import { relationLabel, policyKindLabel } from '../../services/member';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import { formatINR, formatDateShort, titleCase } from '../../utils/format';
+import { MODULAR_OPTIONS, MODULAR_BENEFITS, isModularPolicy } from '../../data/modularOptions';
 
 export default function PolicyScreen() {
   const navigation = useNavigation<any>();
@@ -122,6 +123,39 @@ export default function PolicyScreen() {
           )}
         </View>
 
+        {isModularPolicy(p.policy.productName, p.policy.policyType) && (
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <View style={[styles.sectionIcon, { backgroundColor: Colors.gold }]}><Icon name="card" size={20} color={Colors.white} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionTitle}>Modular benefit options</Text>
+                <Text style={styles.sectionSummary}>Sum insured per benefit under Options I–IX · your HR confirms your option</Text>
+              </View>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionBody}>
+              <View>
+                <View style={styles.tableRow}>
+                  <Text style={[styles.tableHead, styles.tableFirst]}>Benefit</Text>
+                  {MODULAR_OPTIONS.map((o) => (
+                    <Text key={o} style={[styles.tableHead, styles.tableCell]}>Option {o}</Text>
+                  ))}
+                </View>
+                {MODULAR_BENEFITS.map((b, i) => (
+                  <View key={b.benefit} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
+                    <View style={styles.tableFirst}>
+                      <Text style={styles.tableBenefit}>{b.benefit}</Text>
+                      {!!b.note && <Text style={styles.tableNote}>{b.note}</Text>}
+                    </View>
+                    {b.values.map((v, j) => (
+                      <Text key={j} style={[styles.tableCell, styles.tableValue, v === 'Nil' && { color: Colors.textTertiary }, v === '—' && { color: Colors.border }]}>{v}</Text>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        )}
+
         <TouchableOpacity style={styles.escalation} onPress={() => navigation.navigate('Escalation')} activeOpacity={0.8}>
           <View style={styles.sectionIcon}><Icon name="shield" size={20} color={Colors.primary} /></View>
           <View style={{ flex: 1 }}>
@@ -157,7 +191,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 40 },
+  scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 110 },
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.base },
   tabs: { gap: Spacing.sm, paddingBottom: Spacing.base },
@@ -187,5 +221,13 @@ const styles = StyleSheet.create({
   docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
   docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.accent },
   escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
+  tableRow: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  tableRowAlt: { backgroundColor: Colors.white },
+  tableFirst: { width: 150, paddingVertical: Spacing.sm, paddingRight: Spacing.sm },
+  tableCell: { width: 118, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
+  tableHead: { fontSize: 10.5, fontWeight: '800', color: Colors.textTertiary, letterSpacing: 0.6, textTransform: 'uppercase' },
+  tableBenefit: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary },
+  tableNote: { fontSize: 10.5, color: Colors.textTertiary, marginTop: 2, lineHeight: 14 },
+  tableValue: { fontSize: Typography.xs, fontWeight: '600', color: Colors.textPrimary, lineHeight: 16 },
   disclaimer: { fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17, marginTop: Spacing.base, textAlign: 'center' },
 });

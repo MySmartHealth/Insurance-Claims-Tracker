@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   tabSmallActive: { backgroundColor: Colors.goldLight, borderWidth: 1, borderColor: Colors.gold },
   tabSmallText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary },
   tabSmallTextActive: { color: '#8A6D2A' },
-  body: { paddingHorizontal: Spacing.lg, paddingBottom: 40 },
+  body: { paddingHorizontal: Spacing.lg, paddingBottom: 110 },
   card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, ...Shadow.lg },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   insurer: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
