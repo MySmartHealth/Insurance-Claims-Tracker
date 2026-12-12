@@ -1,4 +1,4 @@
-export type ClaimType = 'motor' | 'home' | 'life' | 'travel' | 'health';
+export type ClaimType = 'health' | 'opd';
 
 export type ClaimStatus =
   | 'draft'

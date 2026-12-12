@@ -3,13 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Alert,
   Image,
   TextInput,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -31,50 +31,26 @@ import { format } from 'date-fns';
 
 // ─── Type-specific placeholder copy ──────────────────────
 
-const TYPE_PLACEHOLDERS: Record<
-  ClaimType,
-  { title: string; description: string; amount: string }
-> = {
-  motor: {
-    title: 'e.g. Rear-end collision on Victoria Island',
-    description:
-      'Describe the accident: where it happened, vehicles involved, damage sustained, any injuries, and whether police were notified...',
-    amount: 'e.g. 450000',
-  },
-  home: {
-    title: 'e.g. Burst pipe flooding in kitchen',
-    description:
-      'Describe the damage: what happened, which rooms or areas are affected, when you discovered it, and any emergency repairs already done...',
-    amount: 'e.g. 120000',
-  },
+const TYPE_PLACEHOLDERS: Record<ClaimType, { title: string; description: string; amount: string }> = {
   health: {
-    title: 'e.g. Emergency surgery at Lagos Island Hospital',
+    title: 'e.g. Hospitalisation for dengue at Apollo Hospital',
     description:
-      'Describe the medical event: diagnosis, treatment received, hospital name, dates of admission and discharge, and the attending physician...',
+      'Describe the medical event: diagnosis, treatment received, hospital name, dates of admission and discharge, and the attending doctor...',
     amount: 'e.g. 85000',
   },
-  travel: {
-    title: 'e.g. Flight cancellation — Lagos to London',
+  opd: {
+    title: 'e.g. OPD consultation and diagnostic tests',
     description:
-      'Describe the incident: flight details, reason for cancellation or delay, any baggage lost, and costs incurred (hotel, rebooking, etc.)...',
-    amount: 'e.g. 200000',
-  },
-  life: {
-    title: 'e.g. Life insurance benefit claim for John Doe',
-    description:
-      'Provide details of the policyholder: date of passing, cause of death, relationship to the claimant, and any supporting medical documentation available...',
-    amount: 'e.g. 5000000',
+      'Describe the outpatient visit: doctor consulted, clinic or hospital name, date of visit, tests prescribed, and medicines purchased...',
+    amount: 'e.g. 3500',
   },
 };
 
 // ─── Claim type options ───────────────────────────────────
 
 const CLAIM_TYPES: { type: ClaimType; label: string; description: string }[] = [
-  { type: 'motor', label: 'Motor', description: 'Vehicle accidents & damage' },
-  { type: 'home', label: 'Home', description: 'Property damage & burglary' },
-  { type: 'health', label: 'Health', description: 'Medical bills & treatment' },
-  { type: 'travel', label: 'Travel', description: 'Trip cancellation & luggage' },
-  { type: 'life', label: 'Life', description: 'Life insurance claim' },
+  { type: 'health', label: 'Health', description: 'Hospitalisation, surgery & treatment' },
+  { type: 'opd', label: 'OPD', description: 'Consultations, diagnostics & pharmacy' },
 ];
 
 const STEPS = ['Type', 'Details', 'Documents', 'Review'];
@@ -88,7 +64,7 @@ export default function NewClaimScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const [claimType, setClaimType] = useState<ClaimType>(
-    route.params?.preselectedType || 'motor'
+    route.params?.preselectedType || 'health'
   );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -222,7 +198,7 @@ export default function NewClaimScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
@@ -373,7 +349,7 @@ export default function NewClaimScreen() {
               hint="Format: YYYY-MM-DD"
             />
             <Input
-              label="Estimated Amount (₦)"
+              label="Estimated Amount (₹)"
               value={estimatedAmount}
               onChangeText={setEstimatedAmount}
               keyboardType="numeric"
@@ -478,7 +454,7 @@ export default function NewClaimScreen() {
               <ReviewRow label="Incident Date" value={incidentDate} />
               <ReviewRow
                 label="Est. Amount"
-                value={`₦${parseFloat(estimatedAmount || '0').toLocaleString()}`}
+                value={`₹${parseFloat(estimatedAmount || '0').toLocaleString()}`}
               />
               <ReviewRow
                 label="Documents"

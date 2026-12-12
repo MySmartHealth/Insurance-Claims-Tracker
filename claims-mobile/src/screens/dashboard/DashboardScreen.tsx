@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useClaimsStore } from '../../store/useClaimsStore';
@@ -17,11 +17,8 @@ import ClaimCard from '../../components/ClaimCard';
 import { format } from 'date-fns';
 
 const CLAIM_TYPES = [
-  { type: 'motor', label: 'Motor' },
-  { type: 'home', label: 'Home' },
-  { type: 'travel', label: 'Travel' },
   { type: 'health', label: 'Health' },
-  { type: 'life', label: 'Life' },
+  { type: 'opd', label: 'OPD' },
 ] as const;
 
 export default function DashboardScreen() {
@@ -55,7 +52,7 @@ export default function DashboardScreen() {
   const firstName = user?.name?.split(' ')[0] || 'there';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -109,7 +106,7 @@ export default function DashboardScreen() {
         {totalValue > 0 && (
           <View style={styles.valueStrip}>
             <Text style={styles.valueStripLabel}>Total claim value</Text>
-            <Text style={styles.valueStripAmount}>${totalValue.toLocaleString()}</Text>
+            <Text style={styles.valueStripAmount}>₹{totalValue.toLocaleString()}</Text>
           </View>
         )}
 

@@ -70,7 +70,7 @@ export default function ClaimCard({ claim, onPress }: Props) {
             </Text>
             <View style={styles.spacer} />
             <Text style={styles.amount}>
-              ${claim.estimatedAmount.toLocaleString()}
+              ₹{claim.estimatedAmount.toLocaleString()}
             </Text>
           </View>
         </View>

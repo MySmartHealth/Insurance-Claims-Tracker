@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList } from 'react-native';
-import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore';
+import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
@@ -20,18 +21,23 @@ export default function NotificationsScreen() {
 
   useEffect(() => {
     if (!user?.id) return;
-    const q = query(
-      collection(db, 'notifications'),
-      where('userId', '==', user.id),
-      orderBy('createdAt', 'desc')
+    // No orderBy here: combining it with the userId filter needs a composite
+    // Firestore index. Sort on the client instead (same approach as claims).
+    const q = query(collection(db, 'notifications'), where('userId', '==', user.id));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as NotifItem));
+        const ms = (v: any) => (v?.toMillis ? v.toMillis() : new Date(v ?? 0).getTime());
+        items.sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+        setNotifications(items);
+      },
+      (err) => console.warn('notifications listener', err.message)
     );
-    return onSnapshot(q, (snap) => {
-      setNotifications(snap.docs.map((d) => ({ id: d.id, ...d.data() } as NotifItem)));
-    });
   }, [user?.id]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Notifications</Text>
       </View>

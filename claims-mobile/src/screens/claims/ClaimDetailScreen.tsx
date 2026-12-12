@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Image, Linking
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  Linking,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { listenToClaim } from '../../services/firebase';
 import {
@@ -32,7 +38,7 @@ export default function ClaimDetailScreen() {
 
   if (!claim) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
         <View style={styles.loading}>
           <Text style={styles.loadingText}>Loading claim...</Text>
         </View>
@@ -43,7 +49,7 @@ export default function ClaimDetailScreen() {
   const statusColor = getStatusColor(claim.status);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -64,7 +70,7 @@ export default function ClaimDetailScreen() {
           </View>
           <Text style={styles.statusRef}>Ref: {claim.referenceNumber}</Text>
           <Text style={styles.statusAmount}>
-            ${claim.estimatedAmount.toLocaleString()}
+            ₹{claim.estimatedAmount.toLocaleString()}
           </Text>
           <Text style={styles.statusAmountLabel}>Estimated Claim Value</Text>
         </View>

@@ -1,6 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import {
-  getAuth,
+  // @ts-ignore - exported by the React Native build of firebase/auth, which Metro resolves
+  getReactNativePersistence,
+  sendPasswordResetEmail,
   initializeAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -42,7 +44,10 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+// Persist the session in AsyncStorage so users stay signed in across restarts.
+export const auth = initializeAuth(app, {
+  persistence: getReactNativePersistence(AsyncStorage),
+});
 
 export const db = getFirestore(app);
 export const storage = getStorage(app);
@@ -56,6 +61,8 @@ export const registerUser = (email: string, password: string) =>
   createUserWithEmailAndPassword(auth, email, password);
 
 export const logoutUser = () => signOut(auth);
+
+export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
 export const onAuthChange = (callback: (user: FirebaseUser | null) => void) =>
   onAuthStateChanged(auth, callback);

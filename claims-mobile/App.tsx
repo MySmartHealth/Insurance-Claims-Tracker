@@ -1,6 +1,7 @@
 import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Navigation from './src/navigation';
 import { useAuthStore } from './src/store/useAuthStore';
 import { onAuthChange, db } from './src/services/firebase';
@@ -50,9 +51,9 @@ export default function App() {
   );
 
   return (
-    <>
+    <SafeAreaProvider>
       <StatusBar style="dark" />
       <Navigation />
-    </>
+    </SafeAreaProvider>
   );
 }

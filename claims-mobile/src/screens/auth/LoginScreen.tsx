@@ -4,15 +4,15 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { loginUser, db } from '../../services/firebase';
+import { loginUser, db, resetPassword } from '../../services/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
@@ -23,11 +23,41 @@ type Props = {
   navigation: NativeStackNavigationProp<any>;
 };
 
+const friendlyAuthError = (error: any): string => {
+  switch (error?.code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password. Please try again.';
+    case 'auth/invalid-email':
+      return 'That email address is not valid.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/network-request-failed':
+      return 'No internet connection. Please check your network and try again.';
+    default:
+      return error?.message || 'Something went wrong. Please try again.';
+  }
+};
+
 export default function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const setUser = useAuthStore((s) => s.setUser);
+
+  const handleForgotPassword = async () => {
+    if (!email) {
+      Alert.alert('Enter your email', 'Type your email address above, then tap Forgot password.');
+      return;
+    }
+    try {
+      await resetPassword(email.trim());
+      Alert.alert('Check your email', 'We sent a password reset link to ' + email.trim() + '.');
+    } catch (error: any) {
+      Alert.alert('Could not send reset email', friendlyAuthError(error));
+    }
+  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -52,14 +82,14 @@ export default function LoginScreen({ navigation }: Props) {
         setUser(newUser);
       }
     } catch (error: any) {
-      Alert.alert('Sign in failed', error.message);
+      Alert.alert('Sign in failed', friendlyAuthError(error));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
@@ -98,7 +128,7 @@ export default function LoginScreen({ navigation }: Props) {
               placeholder="Enter your password"
             />
 
-            <TouchableOpacity style={styles.forgotPassword}>
+            <TouchableOpacity style={styles.forgotPassword} onPress={handleForgotPassword}>
               <Text style={styles.forgotText}>Forgot password?</Text>
             </TouchableOpacity>
 

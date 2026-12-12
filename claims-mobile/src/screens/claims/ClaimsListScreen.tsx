@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, SafeAreaView, FlatList, Text } from 'react-native';
+import { View, StyleSheet, FlatList, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useClaimsStore } from '../../store/useClaimsStore';
@@ -18,7 +19,7 @@ export default function ClaimsListScreen() {
   }, [user?.id]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>My Claims</Text>
         <Text style={styles.subtitle}>{claims.length} total</Text>

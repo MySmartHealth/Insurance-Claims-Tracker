@@ -41,11 +41,8 @@ export const Colors = {
   textAccent: '#1F6E68',
 
   // Claim type — desaturated, professional
-  motor: '#1D4ED8',
-  home: '#6D28D9',
-  life: '#065F46',
-  travel: '#92400E',
-  health: '#991B1B',
+  health: '#1F6E68',   // hospitalisation (teal)
+  opd: '#8A6D1F',      // outpatient (gold)
 
   // Functional
   success: '#059669',
@@ -173,11 +170,8 @@ export const getClaimTypeColor = (type: ClaimType): string => {
 // Clean geometric type indicators
 export const getClaimTypeLabel = (type: ClaimType): string => {
   const map: Record<ClaimType, string> = {
-    motor: 'Motor',
-    home: 'Home',
-    life: 'Life',
-    travel: 'Travel',
     health: 'Health',
+    opd: 'OPD',
   };
   return map[type];
 };
@@ -185,11 +179,8 @@ export const getClaimTypeLabel = (type: ClaimType): string => {
 // Single letter abbreviation for avatar-style type indicators
 export const getClaimTypeInitial = (type: ClaimType): string => {
   const map: Record<ClaimType, string> = {
-    motor: 'M',
-    home: 'H',
-    life: 'L',
-    travel: 'T',
-    health: 'Hl',
+    health: 'H',
+    opd: 'O',
   };
   return map[type];
 };
