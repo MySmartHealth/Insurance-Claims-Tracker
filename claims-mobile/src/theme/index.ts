@@ -8,14 +8,16 @@ export const getClaimTypeIcon = (type: ClaimType): string => {
 
 export const Colors = {
   // Brand
-  primary: '#0A1628',        // Deep navy — authority, trust
-  primaryMid: '#1E3A5F',     // Mid navy
-  accent: '#2563EB',         // Electric blue — CTAs only
-  accentLight: '#EFF6FF',    // Blue tint backgrounds
+  primary: '#164E4A',        // W2W deep teal — authority, trust
+  primaryMid: '#1F6E68',     // Mid teal
+  accent: '#1F6E68',         // W2W teal — CTAs only
+  gold: '#C2A159',           // W2W gold — highlights
+  accentLight: '#E8F2F1',    // Teal tint backgrounds
+  primaryLighter: '#E1EEEC', // Light teal tint backgrounds
 
   // Status — muted, professional
   statusDraft: '#9CA3AF',
-  statusSubmitted: '#2563EB',
+  statusSubmitted: '#1F6E68',
   statusReview: '#D97706',
   statusInfoRequired: '#DC2626',
   statusApproved: '#059669',
@@ -24,7 +26,7 @@ export const Colors = {
 
   // Neutrals
   white: '#FFFFFF',
-  background: '#F7F8FA',
+  background: '#F8F8F6',
   cardBg: '#FFFFFF',
   surface: '#F0F2F5',
   border: '#E4E7EB',
@@ -32,11 +34,11 @@ export const Colors = {
   divider: '#EAEDF0',
 
   // Text
-  textPrimary: '#0A1628',
-  textSecondary: '#5C6B82',
-  textTertiary: '#9CAAB8',
+  textPrimary: '#17221F',
+  textSecondary: '#5B6B68',
+  textTertiary: '#9AA8A5',
   textInverse: '#FFFFFF',
-  textAccent: '#2563EB',
+  textAccent: '#1F6E68',
 
   // Claim type — desaturated, professional
   motor: '#1D4ED8',
@@ -52,8 +54,8 @@ export const Colors = {
   warningLight: '#FFFBEB',
   error: '#DC2626',
   errorLight: '#FEF2F2',
-  info: '#2563EB',
-  infoLight: '#EFF6FF',
+  info: '#1F6E68',
+  infoLight: '#E8F2F1',
 };
 
 // ─── Typography ───────────────────────────────────────────

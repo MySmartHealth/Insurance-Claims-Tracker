@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   View,
   Text,
   StyleSheet,
@@ -70,11 +71,9 @@ export default function LoginScreen({ navigation }: Props) {
         >
           {/* Brand mark */}
           <View style={styles.brandSection}>
-            <View style={styles.logoMark}>
-              <View style={styles.logoInner} />
-            </View>
-            <Text style={styles.appName}>ClaimTrack</Text>
-            <Text style={styles.tagline}>Insurance claims, simplified.</Text>
+            <Image source={require('../../../assets/logo-mark.png')} style={styles.logoMark} resizeMode="contain" />
+            <Text style={styles.appName}>W2W Health</Text>
+            <Text style={styles.tagline}>Health insurance claims, simplified.</Text>
           </View>
 
           {/* Form card */}
@@ -150,22 +149,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xxl + Spacing.md,
   },
   logoMark: {
-    width: 52,
-    height: 52,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 168,
+    height: 72,
     marginBottom: Spacing.md,
-    ...Shadow.md,
-  },
-  logoInner: {
-    width: 20,
-    height: 20,
-    borderRadius: 2,
-    borderWidth: 2.5,
-    borderColor: Colors.white,
-    transform: [{ rotate: '45deg' }],
   },
   appName: {
     fontSize: Typography.xxl,

@@ -14,9 +14,10 @@ interface Props extends TextInputProps {
   error?: string;
   rightAction?: { label: string; onPress: () => void };
   hint?: string;
+  icon?: string;
 }
 
-export default function Input({ label, error, rightAction, hint, ...props }: Props) {
+export default function Input({ label, error, rightAction, hint, icon: _icon, ...props }: Props) {
   const [focused, setFocused] = useState(false);
 
   return (

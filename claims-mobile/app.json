@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ClaimsTrack",
+    "name": "W2W Health",
     "slug": "claimstrack",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,44 +9,55 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F0F4FF"
+      "backgroundColor": "#FFFFFF"
     },
     "plugins": [
       [
         "expo-camera",
-        { "cameraPermission": "ClaimTrack needs camera access to photograph damage." }
+        {
+          "cameraPermission": "W2W Health needs camera access to photograph damage.",
+          "recordAudioAndroid": false
+        }
       ],
       [
         "expo-image-picker",
-        { "photosPermission": "ClaimTrack needs photo library access to attach documents." }
+        {
+          "photosPermission": "W2W Health needs photo library access to attach documents."
+        }
       ],
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification-icon.png",
-          "color": "#2563EB"
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#1F6E68"
         }
       ]
     ],
-     "ios": {
+    "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.claimtrack.app",
+      "bundleIdentifier": "com.way2wealth.w2whealth",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "ClaimTrack needs photo access to upload claim documents.",
-        "NSCameraUsageDescription": "ClaimTrack needs camera access to photograph damage."
+        "NSPhotoLibraryUsageDescription": "W2W Health needs photo access to upload claim documents.",
+        "NSCameraUsageDescription": "W2W Health needs camera access to photograph damage."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F0F4FF"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#FFFFFF"
       },
-      "package": "com.claimtrack.app",
+      "package": "com.way2wealth.w2whealth",
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "33efd51f-9711-4e7c-b4e9-9b60b03b70b0"
+      }
+    },
+    "owner": "mysmarthealth"
   }
 }

@@ -15,8 +15,7 @@ Notifications.setNotificationChannelAsync('claims', {
   name: 'Claim Updates',
   importance: Notifications.AndroidImportance.MAX,
   vibrationPattern: [0, 250, 250, 250],
-  lightColor: '#2563EB',
-  sound: 'default',
+  lightColor: '#1F6E68',
 }).catch(() => {
   // setNotificationChannelAsync is a no-op on iOS, safe to ignore
 });
