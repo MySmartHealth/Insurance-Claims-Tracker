@@ -5,48 +5,42 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Navigation from './src/navigation';
 import { useAuthStore } from './src/store/useAuthStore';
-import { onAuthChange, loadUserWithDefaults } from './src/services/firebase';
-import { registerForPushNotifications, useNotificationListeners } from './src/services/notifications';
-import * as Notifications from 'expo-notifications';
+import { session, setSessionExpiredHandler, apiErrorMessage } from './src/services/api';
+import { getDashboard } from './src/services/member';
 
-// Expected on emulators; keeps the dev warning toast off the tab bar.
 LogBox.ignoreLogs(['Push notifications require a physical device']);
 
 export default function App() {
-  const setUser = useAuthStore((s) => s.setUser);
-  const setLoading = useAuthStore((s) => s.setLoading);
-  const user = useAuthStore((s) => s.user);
+  const setAuthenticated = useAuthStore((s) => s.setAuthenticated);
+  const setDashboard = useAuthStore((s) => s.setDashboard);
+  const setDashboardError = useAuthStore((s) => s.setDashboardError);
+  const reset = useAuthStore((s) => s.reset);
 
-  // Listen to Firebase auth state
+  // Restore the saved portal session and load the member dashboard
   useEffect(() => {
-    const unsubscribe = onAuthChange(async (firebaseUser) => {
-      if (firebaseUser) {
-        setUser(await loadUserWithDefaults(firebaseUser.uid));
-      } else {
-        setUser(null);
+    setSessionExpiredHandler(() => reset());
+    (async () => {
+      const hasToken = await session.load();
+      if (!hasToken) {
+        setAuthenticated(false);
+        return;
       }
-    });
-    return unsubscribe;
+      try {
+        setDashboard(await getDashboard());
+        setAuthenticated(true);
+      } catch (error: any) {
+        if (error?.response?.status === 401) {
+          await session.clear();
+          setAuthenticated(false);
+        } else {
+          // Offline or server trouble: stay signed in; screens show the error
+          setDashboardError(apiErrorMessage(error));
+          setAuthenticated(true);
+        }
+      }
+    })();
+    return () => setSessionExpiredHandler(null);
   }, []);
-
-  // Register for push notifications once user is logged in
-  useEffect(() => {
-    if (user?.id) {
-      registerForPushNotifications(user.id).catch(console.error);
-    }
-  }, [user?.id]);
-
-  // Handle notification interactions
-  useNotificationListeners(
-    (notification) => {
-      console.log('Notification received:', notification);
-    },
-    (response) => {
-      const data = response.notification.request.content.data;
-      console.log('Notification tapped:', data);
-      // You can navigate to specific claim here
-    }
-  );
 
   return (
     <SafeAreaProvider>

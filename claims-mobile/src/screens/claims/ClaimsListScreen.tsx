@@ -1,33 +1,86 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, FlatList, Text, TouchableOpacity } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, StyleSheet, FlatList, Text, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { useAuthStore } from '../../store/useAuthStore';
-import { useClaimsStore } from '../../store/useClaimsStore';
-import { getUserClaims } from '../../services/firebase';
-import ClaimCard from '../../components/ClaimCard';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { getClaims, getClaimIntimations } from '../../services/member';
+import { apiErrorMessage } from '../../services/api';
+import { ApiClaim, ClaimIntimation } from '../../types/api';
+import ClaimCard, { ClaimRow } from '../../components/ClaimCard';
 import Icon from '../../components/Icon';
 import { Colors, Spacing, Typography, Radius } from '../../theme';
+import { formatINR, titleCase } from '../../utils/format';
+
+const pick = (obj: any, keys: string[], fallback = '') => {
+  for (const k of keys) {
+    const v = obj?.[k];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
+  }
+  return fallback;
+};
+
+export const intimationToRow = (c: ClaimIntimation, i: number): ClaimRow => ({
+  key: `int-${c.id ?? i}`,
+  reference: c.id ? `INT-${c.id}` : `Intimation ${i + 1}`,
+  mode: pick(c, ['ClaimSubType', 'claim_type'], 'Intimation'),
+  status: pick(c, ['status', 'Status'], 'Intimated'),
+  title: titleCase(pick(c, ['InsuredName', 'insured_name', 'member_name'], 'Claim intimation')),
+  subtitle: [pick(c, ['HospitalName']), pick(c, ['Illness'])].filter(Boolean).join(' · '),
+  amount: formatINR(c.ClaimAmount ?? 0),
+  raw: c,
+  kind: 'intimation',
+});
+
+export const claimToRow = (c: ApiClaim, i: number): ClaimRow => ({
+  key: `clm-${c.id ?? pick(c, ['ClaimNo', 'claimNo', 'claim_number'], String(i))}`,
+  reference: pick(c, ['ClaimNo', 'claimNo', 'claim_number', 'ClaimNumber'], `Claim ${i + 1}`),
+  mode: pick(c, ['ClaimType', 'claimType', 'claim_type'], 'Claim'),
+  status: pick(c, ['ClaimStatus', 'Status', 'status'], 'In process'),
+  title: titleCase(pick(c, ['InsuredName', 'PatientName', 'patient_name', 'member_name'], 'Claim')),
+  subtitle: [pick(c, ['HospitalName', 'hospitalName', 'hospital_name']), pick(c, ['Diagnosis', 'Illness', 'diagnosis'])].filter(Boolean).join(' · '),
+  amount: formatINR(pick(c, ['ClaimedAmount', 'ClaimAmount', 'claimed_amount', 'ApprovedAmount'], '0')),
+  raw: c,
+  kind: 'claim',
+});
 
 export default function ClaimsListScreen() {
   const navigation = useNavigation<any>();
-  const user = useAuthStore((s) => s.user);
-  const { claims, setClaims } = useClaimsStore();
+  const [rows, setRows] = useState<ClaimRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!user?.id) return;
-    return getUserClaims(user.id, setClaims);
-  }, [user?.id]);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [intimations, claims] = await Promise.all([
+        getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
+        getClaims().catch(() => ({ results: [] as ApiClaim[] })),
+      ]);
+      setRows([
+        ...intimations.results.map(intimationToRow).reverse(),
+        ...claims.results.map(claimToRow),
+      ]);
+    } catch (e) {
+      setError(apiErrorMessage(e, 'Unable to load claims.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Claims Center</Text>
         <Text style={styles.subtitle}>Intimate new claims or track status</Text>
-
         <View style={styles.segment}>
           <View style={[styles.segmentBtn, styles.segmentActive]}>
-            <Text style={[styles.segmentText, styles.segmentTextActive]}>Track Claims ({claims.length})</Text>
+            <Text style={[styles.segmentText, styles.segmentTextActive]}>Track Claims ({rows.length})</Text>
           </View>
           <TouchableOpacity style={styles.segmentBtn} onPress={() => navigation.navigate('NewClaim')}>
             <Icon name="plus" size={16} color={Colors.textPrimary} />
@@ -37,19 +90,20 @@ export default function ClaimsListScreen() {
       </View>
 
       <FlatList
-        data={claims}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ClaimCard claim={item} onPress={() => navigation.navigate('ClaimDetail', { claimId: item.id })} />
-        )}
+        data={rows}
+        keyExtractor={(r) => r.key}
+        renderItem={({ item }) => <ClaimCard row={item} onPress={() => navigation.navigate('ClaimDetail', { claim: item.raw, kind: item.kind })} />}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.primary} />}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Icon name="file" size={40} color={Colors.textTertiary} />
-            <Text style={styles.emptyTitle}>No claims yet</Text>
-            <Text style={styles.emptyText}>Intimate a cashless or reimbursement claim to track it here.</Text>
-          </View>
+          loading ? null : (
+            <View style={styles.empty}>
+              <Icon name="file" size={40} color={Colors.textTertiary} />
+              <Text style={styles.emptyTitle}>{error ? 'Could not load claims' : 'No claims found'}</Text>
+              <Text style={styles.emptyText}>{error || 'Your claim history will appear here once processed. Intimate a cashless or reimbursement claim to start.'}</Text>
+            </View>
+          )
         }
       />
     </SafeAreaView>
@@ -66,8 +120,8 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
   segmentText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textSecondary },
   segmentTextActive: { color: Colors.textPrimary },
-  list: { paddingTop: Spacing.xs, paddingBottom: 80 },
+  list: { paddingTop: Spacing.xs, paddingBottom: 80, flexGrow: 1 },
   empty: { alignItems: 'center', padding: Spacing.xxxl, gap: Spacing.sm },
   emptyTitle: { fontSize: Typography.md, fontWeight: '700', color: Colors.textPrimary },
-  emptyText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center' },
+  emptyText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },
 });

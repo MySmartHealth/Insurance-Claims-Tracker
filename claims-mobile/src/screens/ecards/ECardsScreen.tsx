@@ -1,40 +1,75 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import { useAuthStore } from '../../store/useAuthStore';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
+import { downloadEcard, relationLabel, policyKindLabel } from '../../services/member';
+import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import Button from '../../components/Button';
-import { formatDateShort, withPolicyDefaults } from '../../data/policyDefaults';
+import { formatDateShort, titleCase, toBase64 } from '../../utils/format';
 
 export default function ECardsScreen() {
-  const rawUser = useAuthStore((s) => s.user);
-  const user = useMemo(() => (rawUser ? withPolicyDefaults(rawUser) : null), [rawUser]);
-  const members = user?.members ?? [];
-  const [selectedId, setSelectedId] = useState(members[0]?.id);
-  const member = members.find((m) => m.id === selectedId) ?? members[0];
+  const dashboard = useAuthStore((s) => s.dashboard);
+  const policies = dashboard?.policies ?? [];
+  const main = primaryPolicy(dashboard);
+  const [policyNo, setPolicyNo] = useState<string | undefined>(main?.policy.policyNumber);
+  const policy = policies.find((p) => p.policy.policyNumber === policyNo) ?? main;
+  const members = policy?.beneficiaries ?? [];
+  const [memberId, setMemberId] = useState<number | undefined>();
+  const member = members.find((m) => m.id === memberId) ?? members[0];
+  const [downloading, setDownloading] = useState(false);
 
-  if (!user || !user.policy || !member) return null;
-  const policy = user.policy;
+  const qrValue = useMemo(
+    () => (member && policy ? JSON.stringify({ card: member.CardNo, uhid: member.UHID, policy: policy.policy.policyNumber, name: member.InsuredName }) : ''),
+    [member, policy]
+  );
 
-  const qrValue = JSON.stringify({
-    tpaId: member.tpaHealthId,
-    policy: policy.number,
-    name: member.name,
-    corporate: user.corporate,
-  });
+  if (!policy || !member) {
+    return (
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>E-Cards</Text>
+          <Text style={styles.subtitle}>E-card not available for this member yet.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
-  const share = () =>
+  const shareText = () =>
     Share.share({
-      title: 'W2W Health E-Card',
+      title: 'Health E-Card',
       message:
-        `${member.name} (${member.relation})\n` +
-        `TPA Health ID: ${member.tpaHealthId}\n` +
-        `Policy: ${policy.number}\n` +
-        `Insurer: ${policy.insurer}\nTPA: ${policy.tpa}\n` +
-        `Valid: ${formatDateShort(policy.validFrom)} – ${formatDateShort(policy.validTo)}`,
+        `${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})\n` +
+        `UHID: ${member.UHID}\nCard No: ${member.CardNo}\n` +
+        `Policy: ${policy.policy.policyNumber} (${policy.policy.productName})\n` +
+        `Insurer: ${member.InsuranceCo || policy.policy.payer}\n` +
+        `Valid: ${formatDateShort(member.ValidFrom)} – ${formatDateShort(member.ValidTo)}`,
     });
+
+  const downloadPdf = async () => {
+    setDownloading(true);
+    try {
+      const { bytes, contentType } = await downloadEcard(policy.policy.policyNumber, member.CardNo || policy.policy.policyNumber);
+      if (!/pdf|octet-stream|image/i.test(contentType)) throw new Error('The insurer did not return an e-card file.');
+      const ext = /image\/(png|jpe?g)/i.test(contentType) ? (contentType.includes('png') ? 'png' : 'jpg') : 'pdf';
+      const path = `${FileSystem.cacheDirectory}ecard-${member.UHID || member.id}.${ext}`;
+      await FileSystem.writeAsStringAsync(path, toBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: contentType, dialogTitle: 'Save or share your e-card' });
+      else Alert.alert('Saved', `E-card saved to ${path}`);
+    } catch (error: any) {
+      Alert.alert(
+        'E-card PDF unavailable',
+        (error?.response ? apiErrorMessage(error) : error?.message || 'Could not download the e-card.') + '\n\nYou can share the card details as text instead.',
+        [{ text: 'Share details', onPress: shareText }, { text: 'OK' }]
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -43,14 +78,25 @@ export default function ECardsScreen() {
         <Text style={styles.subtitle}>Digital TPA health IDs for every covered member</Text>
       </View>
 
+      {policies.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
+          {policies.map((p) => {
+            const active = p.policy.policyNumber === policy.policy.policyNumber;
+            return (
+              <TouchableOpacity key={p.policy.policyNumber} style={[styles.tabSmall, active && styles.tabSmallActive]} onPress={() => { setPolicyNo(p.policy.policyNumber); setMemberId(undefined); }}>
+                <Text style={[styles.tabSmallText, active && styles.tabSmallTextActive]}>{p.policy.productName}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
         {members.map((m) => {
           const active = m.id === member.id;
           return (
-            <TouchableOpacity key={m.id} style={[styles.tab, active && styles.tabActive]} onPress={() => setSelectedId(m.id)}>
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                {m.relation} ({m.name.split(' ')[0]})
-              </Text>
+            <TouchableOpacity key={m.id} style={[styles.tab, active && styles.tabActive]} onPress={() => setMemberId(m.id)}>
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>{relationLabel(m.RELATIONTXT)} ({titleCase(m.InsuredName).split(' ')[0]})</Text>
             </TouchableOpacity>
           );
         })}
@@ -60,38 +106,36 @@ export default function ECardsScreen() {
         <View style={styles.card}>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.insurer}>{policy.insurer.toUpperCase()}</Text>
-              <Text style={styles.tpa}>{policy.tpa}</Text>
+              <Text style={styles.insurer}>{(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
+              <Text style={styles.tpa}>{policy.policy.productName} · {policyKindLabel(policy.policy.productName, policy.policy.policyType)}</Text>
             </View>
             <View style={styles.qr}>
-              <QRCode value={qrValue} size={58} backgroundColor="#FFFFFF" color={Colors.navyDark} />
+              <QRCode value={qrValue || ' '} size={58} backgroundColor="#FFFFFF" color={Colors.navyDark} />
             </View>
           </View>
           <View style={styles.cardDivider} />
-
-          <Field label="BENEFICIARY NAME" value={member.name} big />
+          <Field label="BENEFICIARY NAME" value={titleCase(member.InsuredName)} big />
           <View style={styles.row}>
-            <Field label="TPA HEALTH ID" value={member.tpaHealthId} mono mint />
-            <Field label="RELATION / AGE" value={`${member.relation}${member.age ? ` • ${member.age} Yrs` : ''}${member.gender ? ` (${member.gender})` : ''}`} />
+            <Field label="UHID / TPA HEALTH ID" value={member.UHID || '—'} mono mint />
+            <Field label="RELATION / AGE" value={`${relationLabel(member.RELATIONTXT)}${member.Age ? ` • ${member.Age} Yrs` : ''}${member.Gender ? ` (${member.Gender[0]})` : ''}`} />
           </View>
           <View style={styles.cardDivider} />
           <View style={styles.row}>
-            <Field label="CORPORATE" value={user.corporate ?? ''} />
-            <Field label="EMPLOYEE ID" value={user.employeeId ?? ''} mono />
+            <Field label="CORPORATE" value={titleCase(policy.policy.corporate)} />
+            <Field label="EMPLOYEE ID" value={member.EmpId || dashboard?.member.empId || '—'} mono />
           </View>
           <View style={styles.cardDivider} />
           <View style={styles.row}>
-            <Field label="POLICY NO." value={policy.number} mono small />
-            <Field label="VALID TILL" value={formatDateShort(policy.validTo)} />
+            <Field label="CARD / POLICY NO." value={member.CardNo || policy.policy.policyNumber} mono small />
+            <Field label="VALID TILL" value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
           </View>
         </View>
 
-        <Button label="Share / Download E-Card" onPress={share} style={{ marginTop: Spacing.lg }} />
+        <Button label="Download E-Card (PDF)" onPress={downloadPdf} loading={downloading} style={{ marginTop: Spacing.lg }} />
+        <Button label="Share card details" onPress={shareText} variant="outline" style={{ marginTop: Spacing.sm }} />
         <View style={styles.note}>
           <Icon name="hospital" size={16} color={Colors.textTertiary} />
-          <Text style={styles.noteText}>
-            Show this card (or the QR) at the hospital's insurance desk for cashless admission.
-          </Text>
+          <Text style={styles.noteText}>Show this card (or the QR) with a photo ID at the hospital's insurance desk for cashless admission.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -102,16 +146,7 @@ function Field({ label, value, big, mono, mint, small }: { label: string; value:
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.fieldValue,
-          big && styles.fieldValueBig,
-          mono && styles.mono,
-          mint && { color: Colors.mint },
-          small && { fontSize: Typography.sm },
-        ]}
-        numberOfLines={2}
-      >
+      <Text style={[styles.fieldValue, big && styles.fieldValueBig, mono && styles.mono, mint && { color: Colors.mint }, small && { fontSize: Typography.sm }]} numberOfLines={2}>
         {value}
       </Text>
     </View>
@@ -129,8 +164,11 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
   tabText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
   tabTextActive: { color: Colors.white },
+  tabSmall: { paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.full, backgroundColor: Colors.surface },
+  tabSmallActive: { backgroundColor: Colors.accentLight, borderWidth: 1, borderColor: Colors.accent },
+  tabSmallText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary },
+  tabSmallTextActive: { color: Colors.accent },
   body: { paddingHorizontal: Spacing.lg, paddingBottom: 40 },
-
   card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, ...Shadow.lg },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   insurer: { color: Colors.mint, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
@@ -143,7 +181,6 @@ const styles = StyleSheet.create({
   fieldValue: { color: Colors.white, fontSize: Typography.base, fontWeight: '700' },
   fieldValueBig: { fontSize: Typography.xl, fontWeight: '800' },
   mono: { fontFamily: 'monospace', letterSpacing: 0.3 },
-
   note: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', marginTop: Spacing.base, paddingHorizontal: Spacing.xs },
   noteText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17 },
 });

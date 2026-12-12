@@ -1,46 +1,59 @@
-## ClaimTrack
+## W2W Health
 
-A mobile insurance claims platform built with React Native, Expo, Firebase and Node.js.
-| Claim Form | Claim Details |
+Corporate employee-benefits insurance app for Way2Wealth Insurance Brokers, built with React Native (Expo SDK 55) and TypeScript.
+
+Employees sign in with the login shared by HR and get their group mediclaim, OPD and other corporate policies, digital e-cards for every covered member, claim intimation and tracking, the insurer's cashless hospital network, and their broker/TPA escalation contacts.
+
+## Backend
+
+The app talks directly to the InsureCorrect / Smart CRM member API (JWT) at `https://insurecorrect.smart-crm.in`:
+
+| Screen | Endpoint |
 |---|---|
-| ![](claims-mobile/assets/claim.png) | ![](claims-mobile/assets/details.png) | 
+| Sign in | `POST /api/v2/auth/login/` (`username` = mobile or Portal Login ID, `password`, optional `entity_name`), `POST /api/v2/auth/token/refresh/` |
+| Home, Policy, E-Cards | `GET /api/v2/member/dashboard/` (member + policies with coverage and beneficiaries) |
+| Claims Center | `GET /api/v2/member/claims/`, `GET/POST /api/v2/member/claim-intimation/` |
+| Hospitals | `GET /api/v2/member/hospitals/?search=&city=&page=` |
+| E-card PDF | `GET /api/v2/member/ecard/download/?policy_no=&certificate_no=` |
+| Escalation | `GET /api/v2/member/escalation/` |
+| Profile | `GET/PATCH /api/v2/member/profile/`, `GET /api/v2/member/dependents/` |
 
-## Overview
+Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names live in `claims-mobile/src/config/brand.ts`.
 
-ClaimTrack allows insurance customers to submit claims, upload supporting documents, track claim status in real-time and communicate with claims adjusters all from a mobile app.
+## Project layout
 
----
+```
+claims-mobile/
+  App.tsx                  session restore + providers
+  src/services/api.ts      axios client, token storage, refresh on 401
+  src/services/member.ts   typed member API calls
+  src/store/useAuthStore   session + cached dashboard
+  src/screens/             dashboard, ecards, claims, hospitals, policy, support, profile, auth
+  src/components/          Icon (SVG), Button, Input, ClaimCard
+claims-backend/            legacy Node/Firebase API (not used by the app)
+```
 
-## Features
+## Run locally
 
-- Multi-step claim submission (Motor, Home, Health, Travel, Life)
-- Document upload via camera or gallery with automatic compression
-- OCR document scanning via Google Vision API
-- Real-time claim status tracking with Firestore live listeners
-- Biometric authentication (Face ID / Fingerprint)
-- Offline draft saving with AsyncStorage sync
-- JWT-authenticated Node.js REST API
+```bash
+cd claims-mobile
+npm install
+npx expo start            # Metro bundler
+npx expo run:android      # or build with android/gradlew assembleDebug and install the APK
+```
 
----
+The generated `android/` project is committed; re-run `npx expo prebuild --platform android` after changing native config in `app.json`. `android/gradle.properties` is tuned for machines with limited RAM.
 
-## Tech Stack
+## Builds
 
-| Layer | Technology |
-|---|---|
-| Mobile | React Native + TypeScript + Expo|
-| State Management| Zustand |
-| Backend | Node.js + Express + TypeScript |
-| Database | Firebase Firestore |
-| Storage | Firebase Storage |
-| Auth | Firebase Authentication |
-| OCR | Google Cloud Vision API |
+EAS profiles are in `claims-mobile/eas.json` (`development`, `preview` APK, `production` AAB):
 
----
+```bash
+eas build --platform android --profile preview
+```
 
-## Demo
+## Screens
 
-1. Register an account — a policy number is auto-assigned
-2. Tap **New Claim** → select Motor → fill in incident details
-3. Upload a photo of damage using camera or gallery
-4. Submit — claim appears in real-time on the Claims tab
-5. Tap the claim to view the status timeline
+| Home | Claims Center | E-Card |
+|---|---|---|
+| Policy card with sum insured and balance, quick services, family floater | Track claims and intimations, cashless or reimbursement intimation | Per-policy, per-member TPA health ID with QR and PDF download |

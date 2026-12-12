@@ -1,91 +1,174 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
-import { logoutUser } from '../../services/firebase';
+import { getProfile, updateProfile, logout, relationLabel } from '../../services/member';
+import { apiErrorMessage } from '../../services/api';
+import { MemberProfile } from '../../types/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Button from '../../components/Button';
+import Input from '../../components/Input';
 import Icon from '../../components/Icon';
-import { useNavigation } from '@react-navigation/native';
+import { formatDateShort, initials, titleCase } from '../../utils/format';
 
 export default function ProfileScreen() {
   const navigation = useNavigation<any>();
-  const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
+  const reset = useAuthStore((s) => s.reset);
+  const dashboard = useAuthStore((s) => s.dashboard);
+  const [profile, setProfile] = useState<MemberProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ EmailId: '', MobileNumber: '', Address: '', Pincode: '' });
 
-  const handleLogout = () => {
+  useEffect(() => {
+    getProfile()
+      .then((p) => {
+        setProfile(p);
+        setForm({ EmailId: p.EmailId || '', MobileNumber: p.MobileNumber || '', Address: p.Address || '', Pincode: p.Pincode || '' });
+      })
+      .catch((e) => setError(apiErrorMessage(e, 'Unable to load member profile.')));
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const updated = await updateProfile(form);
+      setProfile(updated);
+      setEditing(false);
+      Alert.alert('Profile updated', 'Your contact details have been saved.');
+    } catch (e) {
+      Alert.alert('Could not save', apiErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = () =>
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logoutUser();
-          setUser(null);
-        },
-      },
+      { text: 'Sign Out', style: 'destructive', onPress: async () => { await logout(); reset(); } },
     ]);
-  };
+
+  const name = profile?.Name || dashboard?.member.name || '';
+  // One row per unique person across policies
+  const people = Object.values(
+    (profile?.dependents ?? []).reduce<Record<string, { name: string; relation: string; age: string; policies: string[] }>>((acc, d) => {
+      const key = `${d.InsuredName}|${d.RELATIONTXT}`;
+      acc[key] = acc[key] ?? { name: d.InsuredName, relation: d.RELATIONTXT, age: d.Age, policies: [] };
+      acc[key].policies.push(d.PolicyCategory || d.PolicyTypeName);
+      return acc;
+    }, {})
+  );
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
-          <Icon name="arrow-left" size={24} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Profile</Text>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
+        <Text style={styles.title}>My Profile</Text>
       </View>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.avatarContainer}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{user?.name?.charAt(0) || '?'}</Text>
-          </View>
-          <Text style={styles.name}>{user?.name}</Text>
-          <Text style={styles.email}>{user?.email}</Text>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name) || '?'}</Text></View>
+          <Text style={styles.name}>{titleCase(name)}</Text>
+          <Text style={styles.email}>{titleCase(profile?.EntityName || dashboard?.member.entityName || '')}</Text>
         </View>
-        <View style={styles.infoCard}>
-          {[
-            { label: 'Company', value: user?.corporate || 'Not set' },
-            { label: 'Employee ID', value: user?.employeeId || 'Not set' },
-            { label: 'Policy Number', value: user?.policyNumber },
-            { label: 'Phone', value: user?.phone || 'Not set' },
-            { label: 'Email', value: user?.email },
-          ].map(({ label, value }) => (
-            <View key={label} style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{label}</Text>
-              <Text style={styles.infoValue}>{value}</Text>
+
+        {!profile && !error && <ActivityIndicator color={Colors.primary} />}
+        {error && <Text style={styles.error}>{error}</Text>}
+
+        {profile && (
+          <>
+            <View style={styles.infoCard}>
+              {[
+                { label: 'Employee ID', value: profile.EmpId },
+                { label: 'UHID', value: profile.uhid },
+                { label: 'Date of birth', value: formatDateShort(profile.DOB) },
+                { label: 'Gender', value: titleCase(profile.Gender) },
+                { label: 'Enrolment ID', value: profile.enrollmentId?.enrollment_id },
+              ].map(({ label, value }) => (
+                <View key={label} style={styles.infoRow}>
+                  <Text style={styles.infoLabel}>{label}</Text>
+                  <Text style={styles.infoValue}>{value || 'Not set'}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Contact details</Text>
+              {!editing && <TouchableOpacity onPress={() => setEditing(true)}><Text style={styles.link}>Edit</Text></TouchableOpacity>}
+            </View>
+            <View style={styles.infoCard}>
+              {editing ? (
+                <>
+                  <Input label="Email" value={form.EmailId} onChangeText={(v) => setForm({ ...form, EmailId: v })} keyboardType="email-address" autoCapitalize="none" />
+                  <Input label="Mobile" value={form.MobileNumber} onChangeText={(v) => setForm({ ...form, MobileNumber: v })} keyboardType="phone-pad" />
+                  <Input label="Address" value={form.Address} onChangeText={(v) => setForm({ ...form, Address: v })} multiline />
+                  <Input label="Pincode" value={form.Pincode} onChangeText={(v) => setForm({ ...form, Pincode: v })} keyboardType="number-pad" />
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+                    <Button label="Cancel" variant="outline" onPress={() => setEditing(false)} style={{ flex: 1 }} />
+                    <Button label="Save" onPress={save} loading={saving} style={{ flex: 1 }} />
+                  </View>
+                </>
+              ) : (
+                [
+                  { label: 'Email', value: profile.EmailId },
+                  { label: 'Mobile', value: profile.MobileNumber },
+                  { label: 'Address', value: [profile.Address, profile.State, profile.Pincode].filter(Boolean).join(', ') },
+                ].map(({ label, value }) => (
+                  <View key={label} style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>{label}</Text>
+                    <Text style={styles.infoValue}>{value || 'Not set'}</Text>
+                  </View>
+                ))
+              )}
+            </View>
+
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Family & enrolled members</Text>
+            </View>
+            <View style={styles.infoCard}>
+              {people.map((p) => (
+                <View key={`${p.name}-${p.relation}`} style={styles.infoRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.memberName}>{titleCase(p.name)}</Text>
+                    <Text style={styles.memberMeta}>{relationLabel(p.relation)}{p.age ? ` • ${p.age}y` : ''} · {Array.from(new Set(p.policies)).join(', ')}</Text>
+                  </View>
+                </View>
+              ))}
+              {!people.length && <Text style={styles.memberMeta}>No family members added yet.</Text>}
+              <Text style={styles.hint}>To add a spouse, child or parent (marriage, newborn, adoption), raise a request with your HR; it appears here after approval.</Text>
+            </View>
+          </>
+        )}
+
         <Button label="Sign Out" onPress={handleLogout} variant="danger" style={styles.logoutBtn} />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  header: { padding: Spacing.xl, paddingBottom: Spacing.md },
-  title: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary },
-  content: { padding: Spacing.xl },
-  avatarContainer: { alignItems: 'center', marginBottom: Spacing.xl },
-  avatar: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center',
-    marginBottom: Spacing.md, ...Shadow.md,
-  },
-  avatarText: { fontSize: 36, fontWeight: '800', color: Colors.primary },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.base },
+  title: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary },
+  scroll: { paddingHorizontal: Spacing.lg, paddingBottom: 40 },
+  avatarContainer: { alignItems: 'center', marginBottom: Spacing.lg },
+  avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: Colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md, ...Shadow.md },
+  avatarText: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.mint },
   name: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary },
-  email: { fontSize: Typography.base, color: Colors.textSecondary, marginTop: 4 },
-  infoCard: {
-    backgroundColor: Colors.white, borderRadius: Radius.xl,
-    padding: Spacing.base, marginBottom: Spacing.xl, ...Shadow.sm,
-  },
-  infoRow: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.borderLight,
-  },
-  infoLabel: { fontSize: Typography.base, color: Colors.textSecondary },
-  infoValue: { fontSize: Typography.base, fontWeight: '600', color: Colors.textPrimary },
-  logoutBtn: { width: '100%' },
+  email: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
+  error: { color: Colors.error, textAlign: 'center', marginBottom: Spacing.base },
+  infoCard: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, marginBottom: Spacing.base, ...Shadow.sm },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.base, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  infoLabel: { fontSize: Typography.sm, color: Colors.textSecondary },
+  infoValue: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary, flex: 1, textAlign: 'right' },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm, marginTop: Spacing.sm },
+  sectionTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
+  link: { color: Colors.accent, fontWeight: '700', fontSize: Typography.sm },
+  memberName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
+  memberMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  hint: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.md, lineHeight: 17 },
+  logoutBtn: { marginTop: Spacing.lg },
 });

@@ -1,86 +1,156 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuthStore } from '../../store/useAuthStore';
+import { useNavigation } from '@react-navigation/native';
+import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
+import { relationLabel, policyKindLabel } from '../../services/member';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
-import Icon, { IconName } from '../../components/Icon';
-import { formatINR, formatDateShort, withPolicyDefaults } from '../../data/policyDefaults';
-
-const SECTION_ICON: Record<string, IconName> = {
-  room: 'bed',
-  maternity: 'users',
-  ped: 'pulse',
-  prepost: 'file',
-  daycare: 'hospital',
-  copay: 'card',
-  ambulance: 'plus',
-};
+import Icon from '../../components/Icon';
+import { formatINR, formatDateShort, titleCase } from '../../utils/format';
 
 export default function PolicyScreen() {
-  const rawUser = useAuthStore((s) => s.user);
-  const user = useMemo(() => (rawUser ? withPolicyDefaults(rawUser) : null), [rawUser]);
-  const [open, setOpen] = useState<string | null>('room');
+  const navigation = useNavigation<any>();
+  const dashboard = useAuthStore((s) => s.dashboard);
+  const policies = dashboard?.policies ?? [];
+  const main = primaryPolicy(dashboard);
+  const [selected, setSelected] = useState<string | undefined>(main?.policy.policyNumber);
+  const p = policies.find((x) => x.policy.policyNumber === selected) ?? main;
 
-  if (!user?.policy) return null;
-  const policy = user.policy;
+  if (!p) {
+    return (
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+        <View style={{ padding: Spacing.lg }}>
+          <Text style={styles.title}>Policy Coverage & Limits</Text>
+          <Text style={styles.subtitle}>Policy details are not available yet.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const utilisedPct = p.coverage.sumInsured ? Math.min(1, p.coverage.utilised / p.coverage.sumInsured) : 0;
+  const docs = p.documents ?? [];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Policy Coverage & Limits</Text>
-        <Text style={styles.subtitle}>Tailored Corporate GMC Schedule of Benefits</Text>
+        <Text style={styles.subtitle}>Your corporate benefits at {titleCase(p.policy.corporate)}</Text>
+
+        {policies.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>
+            {policies.map((x) => {
+              const active = x.policy.policyNumber === p.policy.policyNumber;
+              return (
+                <TouchableOpacity key={x.policy.policyNumber} style={[styles.tab, active && styles.tabActive]} onPress={() => setSelected(x.policy.policyNumber)}>
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{x.policy.productName}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         <View style={styles.hero}>
-          <HeroRow label="Family Definition" value={policy.familyDefinition} />
-          <HeroRow label="Day 1 Coverage" value={policy.day1Coverage} />
-          <HeroRow label="Corporate Buffer" value={policy.corporateBuffer} />
-          <View style={styles.heroDivider} />
-          <HeroRow label="Sum Insured" value={`${formatINR(policy.sumInsured)} per family`} />
-          <HeroRow label="Policy Period" value={`${formatDateShort(policy.validFrom)} – ${formatDateShort(policy.validTo)}`} />
-          <HeroRow label="Insurer / TPA" value={`${policy.insurer} / ${policy.tpa}`} />
+          <HeroRow label="Product" value={`${p.policy.productName} (${policyKindLabel(p.policy.productName, p.policy.policyType)})`} />
+          <HeroRow label="Policy No." value={p.policy.policyNumber} mono />
+          <HeroRow label="Cover Type" value={p.policy.policyType} />
+          <HeroRow label="Insurer" value={p.policy.payer} />
+          <HeroRow label="Policy Period" value={`${formatDateShort(p.policy.effectiveFrom)} – ${formatDateShort(p.policy.effectiveTo)}`} />
+          <HeroRow label="Status" value={p.policy.status} />
+          {p.policy.enrollmentId?.enrollment_id ? <HeroRow label="Enrolment ID" value={p.policy.enrollmentId.enrollment_id} mono /> : null}
         </View>
 
-        {policy.coverage.map((section) => {
-          const expanded = open === section.id;
-          return (
-            <View key={section.id} style={styles.section}>
-              <TouchableOpacity style={styles.sectionHead} onPress={() => setOpen(expanded ? null : section.id)} activeOpacity={0.8}>
-                <View style={styles.sectionIcon}>
-                  <Icon name={SECTION_ICON[section.id] ?? 'shield'} size={20} color={Colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.sectionTitle}>{section.title}</Text>
-                  <Text style={styles.sectionSummary}>{section.summary}</Text>
-                </View>
-                <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={Colors.textTertiary} />
-              </TouchableOpacity>
-              {expanded && (
-                <View style={styles.sectionBody}>
-                  {section.items.map((item) => (
-                    <View key={item.label} style={styles.item}>
-                      <Text style={styles.itemLabel}>{item.label.toUpperCase()}</Text>
-                      <Text style={styles.itemValue}>{item.value}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <View style={styles.sectionIcon}><Icon name="pulse" size={20} color={Colors.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>Coverage Utilisation</Text>
+              <Text style={styles.sectionSummary}>Sum insured {formatINR(p.coverage.sumInsured)} · Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
             </View>
-          );
-        })}
+          </View>
+          <View style={styles.sectionBody}>
+            <View style={styles.track}><View style={[styles.trackFill, { width: `${Math.round(utilisedPct * 100)}%` }]} /></View>
+            <View style={styles.statsRow}>
+              <Stat label="UTILISED" value={formatINR(p.coverage.utilised)} />
+              <Stat label="CLAIMS" value={String(p.claimsSummary?.total ?? 0)} />
+              <Stat label="SETTLED" value={formatINR(p.claimsSummary?.totalPaidAmount ?? 0)} />
+            </View>
+          </View>
+        </View>
 
-        <Text style={styles.disclaimer}>
-          This summary is for guidance. The policy wording issued by {policy.insurer} prevails in case of any difference.
-        </Text>
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <View style={styles.sectionIcon}><Icon name="users" size={20} color={Colors.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>Insured Members</Text>
+              <Text style={styles.sectionSummary}>{p.beneficiaries.length} covered · {/non-floater/i.test(p.policy.policyType) ? 'individual sum insured' : 'family floater'}</Text>
+            </View>
+          </View>
+          <View style={styles.sectionBody}>
+            {p.beneficiaries.map((b) => (
+              <View key={b.id} style={styles.memberRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.memberName}>{titleCase(b.InsuredName)}</Text>
+                  <Text style={styles.memberMeta}>{relationLabel(b.RELATIONTXT)}{b.Age ? ` • ${b.Age}y` : ''}{b.UHID ? ` • UHID ${b.UHID}` : ''}</Text>
+                </View>
+                <Text style={styles.memberSum}>{formatINR(b.BalanceSumInsured || b.Suminsured)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <View style={styles.sectionIcon}><Icon name="file" size={20} color={Colors.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>Policy Terms & Documents</Text>
+              <Text style={styles.sectionSummary}>{docs.length ? `${docs.length} document${docs.length === 1 ? '' : 's'} shared by your broker` : 'No documents shared for this policy yet'}</Text>
+            </View>
+          </View>
+          {docs.length > 0 && (
+            <View style={styles.sectionBody}>
+              {docs.map((d, i) => {
+                const url = String(d.url || d.file || '');
+                const name = String(d.title || d.name || `Document ${i + 1}`);
+                return (
+                  <TouchableOpacity key={String(d.id ?? i)} style={styles.docRow} onPress={() => url && Linking.openURL(url)} disabled={!url}>
+                    <Icon name="download" size={18} color={url ? Colors.accent : Colors.textTertiary} />
+                    <Text style={[styles.docName, !url && { color: Colors.textTertiary }]}>{name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        <TouchableOpacity style={styles.escalation} onPress={() => navigation.navigate('Escalation')} activeOpacity={0.8}>
+          <View style={styles.sectionIcon}><Icon name="shield" size={20} color={Colors.primary} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>Need help with this policy?</Text>
+            <Text style={styles.sectionSummary}>See who to contact at your broker and TPA</Text>
+          </View>
+          <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
+        </TouchableOpacity>
+
+        <Text style={styles.disclaimer}>Benefits, sub-limits and exclusions are governed by the policy wording issued by {p.policy.payer}.</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function HeroRow({ label, value }: { label: string; value: string }) {
+function HeroRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <View style={styles.heroRow}>
       <Text style={styles.heroLabel}>{label}</Text>
-      <Text style={styles.heroValue}>{value}</Text>
+      <Text style={[styles.heroValue, mono && { fontFamily: 'monospace' }]}>{value}</Text>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
     </View>
   );
 }
@@ -90,22 +160,32 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 40 },
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.base },
-
+  tabs: { gap: Spacing.sm, paddingBottom: Spacing.base },
+  tab: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  tabActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
+  tabText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
+  tabTextActive: { color: Colors.white },
   hero: { backgroundColor: Colors.navyDark, borderRadius: Radius.xl, padding: Spacing.lg, marginBottom: Spacing.base, ...Shadow.md },
   heroRow: { flexDirection: 'row', gap: Spacing.base, marginBottom: Spacing.md },
-  heroLabel: { width: 120, color: Colors.mint, fontSize: Typography.sm, fontWeight: '600', lineHeight: 20 },
+  heroLabel: { width: 110, color: Colors.mint, fontSize: Typography.sm, fontWeight: '600', lineHeight: 20 },
   heroValue: { flex: 1, color: Colors.white, fontSize: Typography.sm, fontWeight: '700', lineHeight: 20 },
-  heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.12)', marginBottom: Spacing.md, marginTop: 2 },
-
   section: { backgroundColor: Colors.white, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.divider, marginBottom: Spacing.md, ...Shadow.sm, overflow: 'hidden' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.base },
   sectionIcon: { width: 40, height: 40, borderRadius: Radius.md, backgroundColor: Colors.accentLight, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
   sectionSummary: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
-  sectionBody: { borderTopWidth: 1, borderTopColor: Colors.divider, padding: Spacing.base, paddingTop: Spacing.md, backgroundColor: Colors.background },
-  item: { marginBottom: Spacing.md },
-  itemLabel: { fontSize: 10.5, fontWeight: '700', color: Colors.textTertiary, letterSpacing: 0.8, marginBottom: 3 },
-  itemValue: { fontSize: Typography.base, fontWeight: '600', color: Colors.textPrimary, lineHeight: 21 },
-
-  disclaimer: { fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17, marginTop: Spacing.sm, textAlign: 'center' },
+  sectionBody: { borderTopWidth: 1, borderTopColor: Colors.divider, padding: Spacing.base, backgroundColor: Colors.background },
+  track: { height: 8, backgroundColor: Colors.divider, borderRadius: 4, overflow: 'hidden', marginBottom: Spacing.base },
+  trackFill: { height: 8, backgroundColor: Colors.accent, borderRadius: 4 },
+  statsRow: { flexDirection: 'row', gap: Spacing.md },
+  statLabel: { fontSize: 10.5, fontWeight: '700', color: Colors.textTertiary, letterSpacing: 0.8 },
+  statValue: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary, marginTop: 2 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  memberName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
+  memberMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  memberSum: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
+  docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.accent },
+  escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
+  disclaimer: { fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17, marginTop: Spacing.base, textAlign: 'center' },
 });
