@@ -19,6 +19,7 @@ The app talks directly to the InsureCorrect / Smart CRM member API (JWT) at `htt
 | Profile | `GET/PATCH /api/v2/member/profile/`, `GET/POST /api/v2/member/dependents/` (life-event request) |
 | Claim documents | multipart `POST /api/v3/insurance/ops/prepost-claim/` with `documents` + `document_types` (confirm path with InsureCorrect) |
 | Help | `POST /api/v3/ai-benefits/concierge/chat/` (Care Concierge) + in-app FAQ |
+| Online enrolment | `POST /api/v2/member/enrollment/validate/` (enrolment code + employee ID + DOB) → window + plan/add-on config; `draft`, `submit`, `submission-status`, `payment/initiate` with `enrollment_session_token` |
 
 Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names, and the Wellness partner app links (`wellnessAppUrl`, `wellnessStoreUrl`), live in `claims-mobile/src/config/brand.ts`.
 

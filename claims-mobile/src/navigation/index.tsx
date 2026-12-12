@@ -22,6 +22,7 @@ import EscalationScreen from '../screens/support/EscalationScreen';
 import HelpScreen from '../screens/support/HelpScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import DependantRequestScreen from '../screens/profile/DependantRequestScreen';
+import EnrollmentScreen from '../screens/enrollment/EnrollmentScreen';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -33,6 +34,7 @@ export type RootStackParamList = {
   Help: undefined;
   Profile: undefined;
   DependantRequest: undefined;
+  Enrollment: undefined;
 };
 
 export type TabParamList = {
@@ -126,6 +128,7 @@ export default function Navigation() {
             <Stack.Screen name="Help" component={HelpScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
             <Stack.Screen name="DependantRequest" component={DependantRequestScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="Enrollment" component={EnrollmentScreen} />
           </>
         ) : (
           <Stack.Screen name="Auth" component={LoginScreen} />

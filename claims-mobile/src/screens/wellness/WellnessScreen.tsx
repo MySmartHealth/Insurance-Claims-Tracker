@@ -9,13 +9,13 @@ import { BRAND } from '../../config/brand';
 // Opens the wellness partner app; falls back to its store page when the app
 // (or its deep link) is not available on this phone.
 export const openWellnessApp = async () => {
+  // Try the app link first; Android 11+ reports canOpenURL=false without a
+  // manifest <queries> entry, so attempt openURL directly and fall back.
   try {
-    if (await Linking.canOpenURL(BRAND.wellnessAppUrl)) {
-      await Linking.openURL(BRAND.wellnessAppUrl);
-      return;
-    }
+    await Linking.openURL(BRAND.wellnessAppUrl);
+    return;
   } catch {
-    // fall through to the store page
+    // app not installed or link not handled: fall through to the store page
   }
   try {
     await Linking.openURL(BRAND.wellnessStoreUrl);
