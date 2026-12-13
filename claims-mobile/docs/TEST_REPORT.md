@@ -97,6 +97,25 @@ Also fixed: `todayISO()` used the UTC date, so between 00:00 and 05:30 IST it re
 
 Screenshots (`t-2xx`/`t-3xx-*.png`) and the raw results log are kept outside the repository because they show member data.
 
+## Addendum (13 Dec): reimbursement claims
+
+The web portal gained a "Claim reimbursement" page: the member sends bills and documents, and the broker files the claim with the insurer. The endpoints (`/api/v2/member/reimbursement-claims/`: `options/`, list, multipart submit, `<id>/documents/<doc>/`) are not in the v3.0 integration guide; the app follows the portal's own code. The app now has a 4-step **Claim Reimbursement** form (Patient, Treatment, Documents, Review), reached from Claims and from Home → More. Reimbursement claims appear in Claims, and their detail shows the broker's note and the documents sent.
+
+Tested on all three Vivriti demo accounts. **No claim was sent**: sending would reach Way2Wealth staff.
+
+| ID | Area | Result | Notes |
+|---|---|---|---|
+| RC-01 | Entry points and policy list | PASS | VNL: Group Activ Health and OPD; VCL: OPD, Group Activ Health, Modular Construct "Option: Maternity". GPA is not offered (server decides). Ended policies are marked |
+| RC-02 | Treatment validation | PASS | Missing hospital or illness; date outside the policy period; future date; discharge before admission; amount |
+| RC-03 | Modular benefit | PASS | "What is the claim for?" lists the member's covered benefit with its limit, and is required |
+| RC-04 | Documents | PASS | File picker attaches a PNG; type defaults to hospital bill; "Add at least one bill" appears when no file is a bill; size and count shown |
+| RC-05 | Review | PASS | Summary matches the entries; "Send to broker" not pressed |
+| RC-06 | App killed while picking a file | FAIL → PASS | **BUG-10**: on a low-memory phone Android killed the app while the file picker was open (seen on the 2 GB emulator, `lowmemorykiller`), and the half-filled claim was lost. The form now keeps an unsent draft in app-private cache, tied to the signed-in member, and restores it on return; a photo taken just before the kill is recovered with `ImagePicker.getPendingResultAsync`. Verified by killing the app on the Documents step |
+| RC-07 | Leaving with entries | PASS | ✕, back gesture and back button ask "Discard this claim?"; Discard removes the draft and the attached copies; an empty form closes without asking |
+| RC-08 | Empty file total | FAIL → PASS | **BUG-11**: "0 files · 1 KB" for an empty list; now "0 KB" |
+
+Still to confirm with the vendor: the submit response and status values were taken from the portal's code (`claim.reference`, `status`, `status_label`, `status_note`, `documents[]`; 409 returns the existing claim). Every demo policy's `claim_form_url` is empty, so the form shows "ask your broker for the claim form".
+
 ## Environment notes
 
 - To avoid low-memory kills on the 2 GB emulator, the Google apps were disabled with `pm disable-user`: Chrome, Maps, Gmail, Photos, YouTube, Messages, Google app, Digital Wellbeing and Docs. This is also how BUG-08 surfaced. Re-enable them with `adb shell pm enable <package>`.

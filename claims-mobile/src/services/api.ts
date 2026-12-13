@@ -113,7 +113,7 @@ export const apiErrorMessage = (error: any, fallback = 'Something went wrong. Pl
   if (status === 424) return 'The insurer / TPA service is not responding right now. Please try again later or contact support.';
   if (!data || typeof data !== 'object') return typeof data === 'string' && data.length < 200 ? data : fallback;
   if (data.detail) return String(data.detail);
-  if (data.error) return String(data.error);
+  if (data.error) return typeof data.error === 'object' ? String(data.error.message || fallback) : String(data.error);
   if (data.message && status >= 400) return String(data.message);
   if (Array.isArray(data.non_field_errors)) return data.non_field_errors.join(' ');
   const parts = Object.entries(data)

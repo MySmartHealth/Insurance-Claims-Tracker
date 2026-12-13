@@ -20,6 +20,7 @@ import ClaimsListScreen from '../screens/claims/ClaimsListScreen';
 import ClaimDetailScreen from '../screens/claims/ClaimDetailScreen';
 import NewClaimScreen from '../screens/claims/NewClaimScreen';
 import ClaimDocumentsScreen from '../screens/claims/ClaimDocumentsScreen';
+import ReimbursementClaimScreen from '../screens/claims/ReimbursementClaimScreen';
 import HospitalsScreen from '../screens/hospitals/HospitalsScreen';
 import PolicyScreen from '../screens/policy/PolicyScreen';
 import WellnessScreen, { openWellnessApp } from '../screens/wellness/WellnessScreen';
@@ -37,7 +38,8 @@ export type RootStackParamList = {
   Main: undefined;
   TpaClaim: { recordId: number };
   Downloads: undefined;
-  ClaimDetail: { claim: any; kind: 'claim' | 'intimation' };
+  ClaimDetail: { claim: any; kind: 'claim' | 'intimation' | 'reimbursement' };
+  ReimbursementClaim: { policyNumber?: string } | undefined;
   NewClaim: { policyNumber?: string } | undefined;
   ClaimDocuments: { claim?: any; policyNumber?: string } | undefined;
   Escalation: undefined;
@@ -143,6 +145,7 @@ export default function Navigation() {
             <Stack.Screen name="Downloads" component={DownloadsScreen} />
             <Stack.Screen name="NewClaim" component={NewClaimScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="ClaimDocuments" component={ClaimDocumentsScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="ReimbursementClaim" component={ReimbursementClaimScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="Escalation" component={EscalationScreen} />
             <Stack.Screen name="Help" component={HelpScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />

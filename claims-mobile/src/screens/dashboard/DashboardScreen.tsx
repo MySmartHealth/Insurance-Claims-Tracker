@@ -70,6 +70,7 @@ export default function DashboardScreen() {
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
     ...(features.enrollment === false ? [] : [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') }]),
+    { icon: 'file', tone: 'rose', title: 'Claim reimbursement', subtitle: 'Paid yourself? Send bills to your broker', onPress: () => navigation.navigate('ReimbursementClaim') },
     { icon: 'download', tone: 'rose', title: 'Submit claim documents', subtitle: 'Bills, discharge summary, prescriptions', onPress: () => navigation.navigate('ClaimDocuments') },
     { icon: 'shield', tone: 'violet', title: 'Policy Coverage & Sub-limits', subtitle: 'Sum insured, members, documents & terms', onPress: () => navigation.navigate('Policy') },
     { icon: 'pulse', tone: 'teal', title: 'Wellness & OPD benefits', subtitle: 'Doctor consults, lab tests, pharmacy', onPress: openWellnessApp },

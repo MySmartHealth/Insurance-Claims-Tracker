@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { getClaims, getClaimIntimations } from '../../services/member';
 import { listTpaClaims, stepLabel, TpaClaim } from '../../services/tpaClaims';
+import { listReimbursementClaims, reimbursementStatusText, ReimbursementClaim } from '../../services/reimbursement';
 import { apiErrorMessage } from '../../services/api';
 import { notifyStatusChanges } from '../../services/notifications';
 import { ApiClaim, ClaimIntimation } from '../../types/api';
@@ -12,7 +13,7 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { EmptyClaims } from '../../components/Illustrations';
 import { Colors, Spacing, Typography, Radius, Glass, Shadow } from '../../theme';
-import { formatINR, titleCase } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase } from '../../utils/format';
 
 const pick = (obj: any, keys: string[], fallback = '') => {
   for (const k of keys) {
@@ -32,6 +33,18 @@ export const tpaToRow = (c: TpaClaim): ClaimRow => ({
   amount: formatINR(c.claim_amount ?? 0),
   raw: c,
   kind: 'tpa',
+});
+
+export const reimbursementToRow = (c: ReimbursementClaim): ClaimRow => ({
+  key: `rc-${c.id}`,
+  reference: c.reference || `Claim ${c.id}`,
+  mode: 'Reimbursement',
+  status: reimbursementStatusText(c),
+  title: titleCase(c.patient_name || 'Reimbursement claim'),
+  subtitle: [titleCase(c.hospital_name || ''), c.date_of_admission ? formatDateShort(c.date_of_admission) : ''].filter(Boolean).join(' · '),
+  amount: formatINR(c.claim_amount ?? 0),
+  raw: c,
+  kind: 'reimbursement',
 });
 
 export const intimationToRow = (c: ClaimIntimation, i: number): ClaimRow => ({
@@ -68,13 +81,14 @@ export default function ClaimsListScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [tpa, claims, intimations] = await Promise.all([
+      const [tpa, reimbursements, claims, intimations] = await Promise.all([
         listTpaClaims().catch(() => ({ results: [] as TpaClaim[] })),
+        listReimbursementClaims().catch(() => ({ results: [] as ReimbursementClaim[] })),
         getClaims().catch(() => ({ results: [] as ApiClaim[] })),
         getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
       ]);
-      // TPA claims (canonical) first, then insurer history, then legacy broker notifications
-      const next = [...tpa.results.map(tpaToRow), ...claims.results.map(claimToRow), ...intimations.results.map(intimationToRow).reverse()];
+      // TPA claims (canonical) first, then bills sent to the broker, then insurer history, then legacy broker notifications
+      const next = [...tpa.results.map(tpaToRow), ...reimbursements.results.map(reimbursementToRow), ...claims.results.map(claimToRow), ...intimations.results.map(intimationToRow).reverse()];
       setRows(next);
       // Local notification for any status that changed since the user last looked
       notifyStatusChanges(next.map((r) => ({ key: r.key, reference: r.reference, status: r.status, title: r.title }))).catch(() => {});
@@ -110,6 +124,16 @@ export default function ClaimsListScreen() {
         data={rows}
         keyExtractor={(r) => r.key}
         renderItem={({ item }) => <ClaimCard row={item} onPress={() => (item.kind === 'tpa' ? navigation.navigate('TpaClaim', { recordId: item.raw.id }) : navigation.navigate('ClaimDetail', { claim: item.raw, kind: item.kind }))} />}
+        ListHeaderComponent={
+          <TouchableOpacity style={styles.reimburse} onPress={() => navigation.navigate('ReimbursementClaim')} activeOpacity={0.85}>
+            <View style={styles.reimburseIcon}><Icon name="file" size={20} color={Colors.white} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reimburseTitle}>Paid yourself? Claim reimbursement</Text>
+              <Text style={styles.reimburseSub}>Send your bills; your broker files the claim with the insurer</Text>
+            </View>
+            <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
+          </TouchableOpacity>
+        }
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.primary} />}
@@ -138,6 +162,10 @@ const styles = StyleSheet.create({
   segmentText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textSecondary },
   segmentTextActive: { color: Colors.textPrimary },
   list: { paddingTop: Spacing.xs, paddingBottom: 110, flexGrow: 1 },
+  reimburse: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginHorizontal: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.divider, borderLeftWidth: 5, borderLeftColor: Colors.rose, ...Shadow.sm },
+  reimburseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.rose, alignItems: 'center', justifyContent: 'center' },
+  reimburseTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
+  reimburseSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   empty: { alignItems: 'center', padding: Spacing.xxxl, gap: Spacing.sm },
   emptyTitle: { fontSize: Typography.md, fontWeight: '700', color: Colors.textPrimary },
   emptyText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },

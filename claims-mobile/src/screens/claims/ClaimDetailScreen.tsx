@@ -1,11 +1,14 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import { statusStyle } from '../../components/ClaimCard';
-import { intimationToRow, claimToRow } from './ClaimsListScreen';
+import { intimationToRow, claimToRow, reimbursementToRow } from './ClaimsListScreen';
+import { downloadReimbursementDocument, ReimbursementClaim, ReimbursementDocument } from '../../services/reimbursement';
+import { apiErrorMessage } from '../../services/api';
+import { shareFile } from '../../utils/files';
 import { formatDateShort, formatINR } from '../../utils/format';
 
 const HIDDEN = /^(id|user|member|created_by|updated_by|raw|_)/i;
@@ -22,6 +25,15 @@ const LABELS: Record<string, string> = {
   validfrom: 'Valid from',
   validto: 'Valid to',
   claimamount: 'Claim amount',
+  reference: 'Reference',
+  statuslabel: 'Status',
+  statusnote: 'Note from your broker',
+  patientname: 'Patient',
+  dateofadmission: 'Treatment / admission date',
+  dateofdischarge: 'Discharge date',
+  insurerclaimnumber: 'Insurer claim no.',
+  createdat: 'Sent on',
+  updatedat: 'Last updated',
   claimsubtype: 'Claim type',
   hospitalname: 'Hospital',
   illness: 'Illness / diagnosis',
@@ -49,10 +61,26 @@ const prettyKey = (k: string) =>
 
 export default function ClaimDetailScreen() {
   const navigation = useNavigation<any>();
-  const { claim, kind } = useRoute<any>().params as { claim: any; kind: 'claim' | 'intimation' };
-  const row = kind === 'intimation' ? intimationToRow(claim, 0) : claimToRow(claim, 0);
+  const { claim, kind } = useRoute<any>().params as { claim: any; kind: 'claim' | 'intimation' | 'reimbursement' };
+  const row = kind === 'intimation' ? intimationToRow(claim, 0) : kind === 'reimbursement' ? reimbursementToRow(claim) : claimToRow(claim, 0);
   const s = statusStyle(row.status);
-  const entries = Object.entries(claim ?? {}).filter(([k, v]) => !HIDDEN.test(k) && !isEmptyValue(k, v) && typeof v !== 'object');
+  // Reimbursement claims: the status code, note and documents are shown on their own.
+  const skip = kind === 'reimbursement' ? /^(status|status_note|documents|patient_id)$/ : /^$/;
+  const entries = Object.entries(claim ?? {}).filter(([k, v]) => !HIDDEN.test(k) && !skip.test(k) && !isEmptyValue(k, v) && typeof v !== 'object');
+  const docs: ReimbursementDocument[] = kind === 'reimbursement' && Array.isArray(claim?.documents) ? claim.documents : [];
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const download = async (d: ReimbursementDocument) => {
+    setDownloading(String(d.id));
+    try {
+      const file = await downloadReimbursementDocument((claim as ReimbursementClaim).id, d.id);
+      await shareFile(file, (d.file_name || d.label || `document-${d.id}`).replace(/\.[a-z0-9]+$/i, ''));
+    } catch (e) {
+      Alert.alert('Could not download this document', apiErrorMessage(e, 'Please try again.'));
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -70,6 +98,13 @@ export default function ClaimDetailScreen() {
           <Text style={styles.amountLabel}>{kind === 'intimation' ? `${row.mode} intimation` : 'Claimed amount'}</Text>
         </View>
 
+        {kind === 'reimbursement' && !!claim?.status_note && (
+          <View style={[styles.noteCard, { borderLeftColor: s.color }]}>
+            <Text style={styles.noteLabel}>Note from your broker</Text>
+            <Text style={styles.noteText}>{String(claim.status_note)}</Text>
+          </View>
+        )}
+
         <Text style={styles.sectionTitle}>Claim information</Text>
         <View style={styles.card}>
           {entries.map(([k, v]) => (
@@ -80,6 +115,25 @@ export default function ClaimDetailScreen() {
           ))}
           {!entries.length && <Text style={styles.rowLabel}>No further details available.</Text>}
         </View>
+
+        {kind === 'reimbursement' && (
+          <>
+            <Text style={styles.sectionTitle}>Documents sent</Text>
+            <View style={styles.card}>
+              {docs.map((d) => (
+                <TouchableOpacity key={String(d.id)} style={styles.row} onPress={() => download(d)} disabled={!!downloading}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.docName} numberOfLines={1}>{d.file_name || d.label || 'Document'}</Text>
+                    {!!d.label && !!d.file_name && <Text style={styles.docType}>{d.label}</Text>}
+                  </View>
+                  {downloading === String(d.id) ? <ActivityIndicator color={Colors.primary} /> : <Icon name="download" size={18} color={Colors.accent} />}
+                </TouchableOpacity>
+              ))}
+              {!docs.length && <Text style={styles.rowLabel}>No documents on this claim.</Text>}
+            </View>
+            <Text style={styles.note}>Your broker files this claim with the insurer and updates its status here. If the insurer needs anything else, they may email you.</Text>
+          </>
+        )}
 
         {kind === 'intimation' && (
           <>
@@ -117,6 +171,11 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: Typography.sm, color: Colors.textSecondary, flex: 1 },
   rowValue: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary, flex: 1.4, textAlign: 'right' },
   note: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.base, lineHeight: 17, textAlign: 'center' },
+  noteCard: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginTop: Spacing.base, borderWidth: 1, borderColor: Colors.divider, borderLeftWidth: 5 },
+  noteLabel: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+  noteText: { fontSize: Typography.sm, color: Colors.textPrimary, marginTop: 4, lineHeight: 20 },
+  docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary },
+  docType: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 2 },
   uploadCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginTop: Spacing.lg, borderWidth: 1, borderColor: Colors.divider, borderLeftWidth: 5, borderLeftColor: Colors.rose, ...Shadow.sm },
   uploadIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.rose, alignItems: 'center', justifyContent: 'center' },
   uploadTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
