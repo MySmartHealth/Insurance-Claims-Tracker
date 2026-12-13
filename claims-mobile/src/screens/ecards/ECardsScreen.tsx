@@ -3,14 +3,14 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share, Alert } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { downloadEcard, relationLabel, policyKindLabel } from '../../services/member';
+import { downloadEcard, relationLabel, policyNameWithKind } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import Button from '../../components/Button';
 import ScreenHero from '../../components/ScreenHero';
 import { CardPattern } from '../../components/Spots';
-import { formatDateShort, titleCase } from '../../utils/format';
+import { formatDateShort, titleCase, isPolicyEnded } from '../../utils/format';
 import { shareFile } from '../../utils/files';
 
 export default function ECardsScreen() {
@@ -102,7 +102,7 @@ export default function ECardsScreen() {
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.insurer}>{(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
-              <Text style={styles.tpa}>{policy.policy.productName} · {policyKindLabel(policy.policy.productName, policy.policy.policyType)}</Text>
+              <Text style={styles.tpa}>{policyNameWithKind(policy.policy.productName, policy.policy.policyType)}</Text>
             </View>
             <View style={styles.qr}>
               <QRCode value={qrValue || ' '} size={58} backgroundColor="#FFFFFF" color={Colors.navyDark} />
@@ -122,7 +122,7 @@ export default function ECardsScreen() {
           <View style={styles.cardDivider} />
           <View style={styles.row}>
             <Field label="CARD / POLICY NO." value={member.CardNo || policy.policy.policyNumber} mono small />
-            <Field label="VALID TILL" value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
+            <Field label={isPolicyEnded(member.ValidTo || policy.policy.effectiveTo) ? "EXPIRED ON" : "VALID TILL"} value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
           </View>
         </View>
 

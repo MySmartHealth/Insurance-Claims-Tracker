@@ -6,12 +6,40 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import { statusStyle } from '../../components/ClaimCard';
 import { intimationToRow, claimToRow } from './ClaimsListScreen';
-import { formatDateShort } from '../../utils/format';
+import { formatDateShort, formatINR } from '../../utils/format';
 
 const HIDDEN = /^(id|user|member|created_by|updated_by|raw|_)/i;
-const DATE_KEY = /date|DOA|DOD|created|updated/i;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+const AMOUNT_KEY = /amount|amt|sum_?insured/i;
+
+// Server keys are abbreviated (InsCo, EmpId…); give members readable labels.
+const LABELS: Record<string, string> = {
+  insco: 'Insurer',
+  empid: 'Employee ID',
+  cardno: 'Card number',
+  policynumber: 'Policy number',
+  insuredname: 'Insured name',
+  validfrom: 'Valid from',
+  validto: 'Valid to',
+  claimamount: 'Claim amount',
+  claimsubtype: 'Claim type',
+  hospitalname: 'Hospital',
+  illness: 'Illness / diagnosis',
+};
+
+const prettyValue = (k: string, v: unknown) => {
+  const s = String(v).trim();
+  if (ISO_DATE.test(s)) return formatDateShort(s);
+  if (AMOUNT_KEY.test(k) && /^\d+(\.\d+)?$/.test(s)) return formatINR(s);
+  return s;
+};
+
+// Internal numeric ids the server leaves at 0 mean "not set": hide them.
+const isEmptyValue = (k: string, v: unknown) =>
+  v === null || v === undefined || String(v).trim() === '' || (/id$/i.test(k) && String(v).trim() === '0');
 
 const prettyKey = (k: string) =>
+  LABELS[k.replace(/[_\s]/g, '').toLowerCase()] ??
   k
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/_/g, ' ')
@@ -24,7 +52,7 @@ export default function ClaimDetailScreen() {
   const { claim, kind } = useRoute<any>().params as { claim: any; kind: 'claim' | 'intimation' };
   const row = kind === 'intimation' ? intimationToRow(claim, 0) : claimToRow(claim, 0);
   const s = statusStyle(row.status);
-  const entries = Object.entries(claim ?? {}).filter(([k, v]) => !HIDDEN.test(k) && v !== null && v !== undefined && String(v).trim() !== '' && typeof v !== 'object');
+  const entries = Object.entries(claim ?? {}).filter(([k, v]) => !HIDDEN.test(k) && !isEmptyValue(k, v) && typeof v !== 'object');
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -47,7 +75,7 @@ export default function ClaimDetailScreen() {
           {entries.map(([k, v]) => (
             <View key={k} style={styles.row}>
               <Text style={styles.rowLabel}>{prettyKey(k)}</Text>
-              <Text style={styles.rowValue}>{DATE_KEY.test(k) && /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? formatDateShort(String(v)) : String(v)}</Text>
+              <Text style={styles.rowValue}>{prettyValue(k, v)}</Text>
             </View>
           ))}
           {!entries.length && <Text style={styles.rowLabel}>No further details available.</Text>}

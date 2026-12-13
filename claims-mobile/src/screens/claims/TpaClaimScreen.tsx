@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { getTpaClaim, getTpaStatus, submitPrepost, replyTpaQuery, stepLabel, TpaClaim } from '../../services/tpaClaims';
@@ -124,6 +125,7 @@ export default function TpaClaimScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <Header onBack={() => navigation.goBack()} title={claim.tpa_claim_number} />
+      <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <View style={[styles.pill, { backgroundColor: s.bg }]}><Text style={[styles.pillText, { color: s.color }]}>{claim.status || stepLabel(step)}</Text></View>
@@ -183,6 +185,7 @@ export default function TpaClaimScreen() {
         {isQuery && <Button label="Reply to TPA query" variant="secondary" onPress={replyQuery} style={styles.action} />}
         <Text style={styles.note}>Keep the claim number (CCN) for any call with the TPA or your broker.</Text>
       </ScrollView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }

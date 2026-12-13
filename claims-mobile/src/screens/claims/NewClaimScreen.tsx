@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
@@ -11,7 +12,7 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
-import { formatINR, formatDateShort, titleCase, todayISO } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase, todayISO, isPolicyEnded } from '../../utils/format';
 
 const STEPS = ['Patient', 'Details', 'Review'];
 type Mode = 'cashless' | 'reimbursement';
@@ -71,14 +72,30 @@ export default function NewClaimScreen() {
     return () => clearTimeout(t);
   }, [hospitalQuery, hospital]);
 
-  const detailsValid =
-    !!hospital &&
-    diagnosis.trim().length > 2 &&
-    DATE_RE.test(doa) &&
-    (!toa || TIME_RE.test(toa)) &&
-    (!dod || (DATE_RE.test(dod) && dod >= doa)) &&
-    (!tod || TIME_RE.test(tod)) &&
-    parseFloat(amount) > 0;
+  const from = policy?.policy.effectiveFrom?.slice(0, 10);
+  const to = policy?.policy.effectiveTo?.slice(0, 10);
+  // First thing stopping the member from continuing, shown above the footer so a
+  // disabled button is never left unexplained.
+  const detailsIssue = !hospital
+    ? 'Pick the hospital from the network list.'
+    : diagnosis.trim().length <= 2
+      ? `Enter the ${opd ? 'illness or treatment' : 'diagnosis'}.`
+      : !DATE_RE.test(doa)
+        ? `Enter the ${opd ? 'treatment' : 'admission'} date as YYYY-MM-DD.`
+        : (from && doa < from) || (to && doa > to)
+          ? `The ${opd ? 'treatment' : 'admission'} date must fall within the policy period (${formatDateShort(from)} – ${formatDateShort(to)}).`
+          : toa && !TIME_RE.test(toa)
+            ? 'Enter the time as HH:MM (24-hour).'
+            : dod && !DATE_RE.test(dod)
+              ? 'Enter the discharge date as YYYY-MM-DD, or leave it blank.'
+              : dod && dod < doa
+                ? 'The discharge date cannot be before the admission date.'
+                : tod && !TIME_RE.test(tod)
+                  ? 'Enter the discharge time as HH:MM (24-hour).'
+                  : !(parseFloat(amount) > 0)
+                    ? 'Enter the claim amount.'
+                    : '';
+  const detailsValid = !detailsIssue;
 
   const canProceed = step === 0 ? !!policy && !!member && !!policy.policy.providerCode : step === 1 ? detailsValid : true;
 
@@ -145,6 +162,7 @@ export default function NewClaimScreen() {
         ))}
       </View>
 
+      <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {step === 0 && (
           <View>
@@ -159,7 +177,7 @@ export default function NewClaimScreen() {
                 <TouchableOpacity key={p.policy.policyNumber} style={[styles.optionCard, active && styles.optionCardActive]} onPress={() => { setPolicyNo(p.policy.policyNumber); setMemberId(undefined); }}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.optionTitle}>{p.policy.productName}</Text>
-                    <Text style={styles.optionSub}>{policyKindLabel(p.policy.productName, p.policy.policyType)} · Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
+                    <Text style={styles.optionSub}>{policyKindLabel(p.policy.productName, p.policy.policyType)} · Balance {formatINR(p.coverage.balanceSumInsured)}{isPolicyEnded(p.policy.effectiveTo) ? ` · Ended ${formatDateShort(p.policy.effectiveTo)}` : ""}</Text>
                   </View>
                   <View style={[styles.radio, active && styles.radioActive]}>{active && <View style={styles.radioDot} />}</View>
                 </TouchableOpacity>
@@ -267,7 +285,7 @@ export default function NewClaimScreen() {
         {step === 2 && policy && member && hospital && (
           <View>
             <Text style={styles.stepTitle}>Review & submit</Text>
-            <Text style={styles.stepSubtitle}>This registers the claim with {policy.policy.payer}.</Text>
+            <Text style={styles.stepSubtitle}>This registers the claim with {(policy.policy.payer || 'the insurer').replace(/\.+$/, '')}.</Text>
             <View style={styles.reviewCard}>
               <Row label="Policy" value={`${policy.policy.productName} · ${policy.policy.policyNumber}`} />
               <Row label="Patient" value={`${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})`} />
@@ -288,6 +306,7 @@ export default function NewClaimScreen() {
         )}
       </ScrollView>
 
+      {step === 1 && !!detailsIssue && <Text style={styles.footerIssue}>{detailsIssue}</Text>}
       <View style={styles.footer}>
         {step > 0 && <Button label="Back" onPress={() => setStep((s) => s - 1)} variant="outline" style={styles.footerBack} />}
         {step < STEPS.length - 1 ? (
@@ -296,6 +315,7 @@ export default function NewClaimScreen() {
           <Button label="Submit to TPA" onPress={submit} loading={submitting} style={styles.footerNext} />
         )}
       </View>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }
@@ -368,5 +388,6 @@ const styles = StyleSheet.create({
   disclaimerText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17 },
   footer: { flexDirection: 'row', gap: Spacing.md, padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
   footerBack: { flex: 1 },
+  footerIssue: { backgroundColor: Colors.softRose, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
   footerNext: { flex: 2 },
 });

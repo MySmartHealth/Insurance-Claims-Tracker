@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { openEmail } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
@@ -108,7 +109,7 @@ export default function HelpScreen() {
           <View style={styles.contact}>
             <Text style={styles.contactTitle}>Still need help?</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Escalation')}><Text style={styles.link}>View escalation contacts</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL(`mailto:${BRAND.supportEmail}`)}><Text style={styles.link}>{BRAND.supportEmail}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => openEmail(BRAND.supportEmail)}><Text style={styles.link}>{BRAND.supportEmail}</Text></TouchableOpacity>
           </View>
         </ScrollView>
 

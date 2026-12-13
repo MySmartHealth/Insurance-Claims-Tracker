@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
@@ -159,6 +160,7 @@ export default function EnrollmentScreen() {
         ))}
       </View>
 
+      <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {step === 0 && (
           <View>
@@ -271,6 +273,7 @@ export default function EnrollmentScreen() {
         {step > 0 && <Button label="Back" variant="outline" onPress={() => setStep((s) => s - 1)} />}
         {step < STEPS.length - 1 ? <Button label="Continue →" onPress={() => setStep((s) => s + 1)} /> : <Button label="Submit enrolment" onPress={submit} loading={submitting} />}
       </View>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }

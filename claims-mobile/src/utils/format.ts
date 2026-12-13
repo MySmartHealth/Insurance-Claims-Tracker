@@ -13,7 +13,17 @@ export const formatDateShort = (iso: string | null | undefined) => {
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+// Local calendar date (toISOString is UTC, which is "yesterday" in India until 05:30).
+export const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** A policy whose end date has passed is no longer in force, whatever its server status says. */
+export const isPolicyEnded = (effectiveTo?: string | null) => !!effectiveTo && /^\d{4}-\d{2}-\d{2}/.test(effectiveTo) && effectiveTo.slice(0, 10) < todayISO();
+
+export const policyStatusLabel = (status: string | null | undefined, effectiveTo?: string | null) =>
+  isPolicyEnded(effectiveTo) ? 'Expired' : status || 'Active';
 
 export const initials = (name = '') =>
   name

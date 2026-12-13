@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { openDocument } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { relationLabel, policyKindLabel, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms } from '../../services/member';
+import { relationLabel, policyNameWithKind, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms } from '../../services/member';
 import { shareFile } from '../../utils/files';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
-import { formatINR, formatDateShort, titleCase } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase, policyStatusLabel } from '../../utils/format';
 import { MODULAR_OPTIONS, MODULAR_BENEFITS, isModularPolicy } from '../../data/modularOptions';
 
 export default function PolicyScreen() {
@@ -73,12 +74,12 @@ export default function PolicyScreen() {
         )}
 
         <View style={styles.hero}>
-          <HeroRow label="Product" value={`${p.policy.productName} (${policyKindLabel(p.policy.productName, p.policy.policyType)})`} />
+          <HeroRow label="Product" value={policyNameWithKind(p.policy.productName, p.policy.policyType)} />
           <HeroRow label="Policy No." value={p.policy.policyNumber} mono />
           <HeroRow label="Cover Type" value={p.policy.policyType} />
           <HeroRow label="Insurer" value={p.policy.payer} />
           <HeroRow label="Policy Period" value={`${formatDateShort(p.policy.effectiveFrom)} – ${formatDateShort(p.policy.effectiveTo)}`} />
-          <HeroRow label="Status" value={p.policy.status} />
+          <HeroRow label="Status" value={policyStatusLabel(p.policy.status, p.policy.effectiveTo)} />
           {p.policy.enrollmentId?.enrollment_id ? <HeroRow label="Enrolment ID" value={p.policy.enrollmentId.enrollment_id} mono /> : null}
         </View>
 
@@ -159,7 +160,7 @@ export default function PolicyScreen() {
               const url = String(d.url || d.file || '');
               if (!url) return null;
               return (
-                <TouchableOpacity key={String(d.id ?? i)} style={styles.docRow} onPress={() => Linking.openURL(url)}>
+                <TouchableOpacity key={String(d.id ?? i)} style={styles.docRow} onPress={() => openDocument(url)}>
                   <Icon name="download" size={18} color={Colors.accent} />
                   <Text style={styles.docName}>{String(d.title || d.name || `Document ${i + 1}`)}</Text>
                 </TouchableOpacity>
@@ -210,7 +211,7 @@ export default function PolicyScreen() {
           <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
         </TouchableOpacity>
 
-        <Text style={styles.disclaimer}>Benefits, sub-limits and exclusions are governed by the policy wording issued by {p.policy.payer}.</Text>
+        <Text style={styles.disclaimer}>Benefits, sub-limits and exclusions are governed by the policy wording issued by {(p.policy.payer || 'the insurer').replace(/\.+$/, '')}.</Text>
       </ScrollView>
     </SafeAreaView>
   );

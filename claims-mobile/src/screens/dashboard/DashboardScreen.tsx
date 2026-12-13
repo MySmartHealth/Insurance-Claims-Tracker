@@ -3,14 +3,14 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { getDashboard, relationLabel, policyKindLabel, getEnrollmentStatus } from '../../services/member';
+import { getDashboard, relationLabel, policyKindLabel, policyNameWithKind, getEnrollmentStatus } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon, { IconName } from '../../components/Icon';
 import { HeroFamilyShield, HeroBlobs, IconBadge, BadgeTone } from '../../components/Illustrations';
 import GlassCard from '../../components/GlassCard';
 import { TileArt } from '../../components/Spots';
-import { formatINR, formatDateShort, initials, titleCase } from '../../utils/format';
+import { formatINR, formatDateShort, initials, titleCase, isPolicyEnded, policyStatusLabel } from '../../utils/format';
 import { BRAND } from '../../config/brand';
 import { openWellnessApp } from '../wellness/WellnessScreen';
 
@@ -54,6 +54,12 @@ export default function DashboardScreen() {
   const dependants = Math.max(family.length - 1, 0);
   const balancePct = main?.coverage?.sumInsured ? Math.max(0, Math.min(1, main.coverage.balanceSumInsured / main.coverage.sumInsured)) : 1;
   const firstName = titleCase(member?.name || '').split(' ')[0];
+  const mainStatus = main ? policyStatusLabel(main.policy.status, main.policy.effectiveTo) : 'Active';
+  const allPolicies = dashboard?.policies ?? [];
+  const activeCount = allPolicies.filter((p) => !isPolicyEnded(p.policy.effectiveTo)).length;
+  const policyCountText = activeCount || !allPolicies.length
+    ? `${activeCount} active polic${activeCount === 1 ? 'y' : 'ies'}`
+    : `${allPolicies.length} polic${allPolicies.length === 1 ? 'y' : 'ies'} · cover period ended`;
 
   const services: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void; tint: string; art: 'card' | 'hospital' | 'claim' | 'track' }[] = [
     { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, art: 'card' },
@@ -95,7 +101,7 @@ export default function DashboardScreen() {
           <View style={styles.heroRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.heroTitle}>Your family's health cover, in one place.</Text>
-              <Text style={styles.heroSub}>{family.length} covered member{family.length === 1 ? '' : 's'} · {(dashboard?.policies ?? []).length} active polic{(dashboard?.policies ?? []).length === 1 ? 'y' : 'ies'}</Text>
+              <Text style={styles.heroSub}>{family.length} covered member{family.length === 1 ? '' : 's'} · {policyCountText}</Text>
             </View>
             <HeroFamilyShield size={132} />
           </View>
@@ -104,11 +110,11 @@ export default function DashboardScreen() {
             <GlassCard tone="dark" style={styles.policyCard} contentStyle={styles.policyInner}>
               <View style={styles.policyHead}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.policyLabel}>{main.policy.productName.toUpperCase()} · {policyKindLabel(main.policy.productName, main.policy.policyType).toUpperCase()}</Text>
+                  <Text style={styles.policyLabel}>{policyNameWithKind(main.policy.productName, main.policy.policyType).toUpperCase()}</Text>
                   <Text style={styles.policyNumber}>{main.policy.policyNumber}</Text>
                 </View>
-                <View style={[styles.activePill, main.policy.status !== 'Active' && styles.inactivePill]}>
-                  <Text style={styles.activeText}>{main.policy.status || 'Active'}</Text>
+                <View style={[styles.activePill, mainStatus !== 'Active' && styles.inactivePill]}>
+                  <Text style={styles.activeText}>{mainStatus}</Text>
                 </View>
               </View>
               <View style={styles.policyDivider} />
@@ -148,7 +154,7 @@ export default function DashboardScreen() {
                 <TouchableOpacity key={p.policy.policyNumber} style={[styles.otherCard, { backgroundColor: bg }]} onPress={() => navigation.navigate('Policy')} activeOpacity={0.85}>
                   <View style={styles.otherGlow} />
                   <Text style={styles.otherKind}>{kind.toUpperCase()}</Text>
-                  <Text style={styles.otherName} numberOfLines={1}>{p.policy.productName}</Text>
+                  <Text style={styles.otherName} numberOfLines={1}>{p.policy.productName.trim().toLowerCase() === kind.toLowerCase() ? titleCase(p.policy.payer || '') || p.policy.productName : p.policy.productName}</Text>
                   <Text style={styles.otherSum}>{formatINR(p.coverage.sumInsured)}</Text>
                   <Text style={styles.otherMeta}>Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
                 </TouchableOpacity>

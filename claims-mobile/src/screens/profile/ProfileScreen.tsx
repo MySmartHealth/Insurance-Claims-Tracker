@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -71,6 +72,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScreenHero title="My Profile" subtitle="Personal details, contact & enrolled members" spot="profile" tone="indigo" compact onBack={() => navigation.goBack()} />
+      <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.avatarContainer}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name) || '?'}</Text></View>
@@ -167,6 +169,7 @@ export default function ProfileScreen() {
 
         <Button label="Sign Out" onPress={handleLogout} variant="danger" style={styles.logoutBtn} />
       </ScrollView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }

@@ -197,3 +197,9 @@ export const policyKindLabel = (productName: string, policyType: string) => {
   if (/modular/i.test(productName + policyType)) return 'Top-up / Modular';
   return 'Health Insurance';
 };
+
+/** "Group Activ Health · Health Insurance", but just "OPD" when the product is already named after its kind. */
+export const policyNameWithKind = (productName: string, policyType: string, sep = ' · ') => {
+  const kind = policyKindLabel(productName, policyType);
+  return productName.trim().toLowerCase() === kind.toLowerCase() ? productName : `${productName}${sep}${kind}`;
+};

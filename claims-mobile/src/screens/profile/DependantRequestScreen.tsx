@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { submitDependantRequest, LifeEvent } from '../../services/member';
@@ -28,7 +29,20 @@ export default function DependantRequestScreen() {
   const [gender, setGender] = useState<'MALE' | 'FEMALE'>('FEMALE');
   const [saving, setSaving] = useState(false);
 
-  const valid = name.trim().length > 1 && DATE_RE.test(eventDate) && DATE_RE.test(dob) && !!relation;
+  const today = todayISO();
+  // First problem with the form, shown above the button so a disabled Submit is explained.
+  const issue = name.trim().length <= 1
+    ? "Enter the family member's name."
+    : !DATE_RE.test(eventDate)
+      ? 'Enter the date of the event as YYYY-MM-DD.'
+      : eventDate > today
+        ? 'The event date cannot be in the future.'
+        : !DATE_RE.test(dob)
+          ? 'Enter the date of birth as YYYY-MM-DD.'
+          : dob > today
+            ? 'The date of birth cannot be in the future.'
+            : '';
+  const valid = !issue && !!relation;
 
   const submit = async () => {
     setSaving(true);
@@ -51,6 +65,7 @@ export default function DependantRequestScreen() {
         <Text style={styles.headerTitle}>Add a family member</Text>
         <View style={{ width: 36 }} />
       </View>
+      <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Request a dependant change</Text>
         <Text style={styles.subtitle}>Choose the life event, add the member's details and submit. HR reviews the request before the insurer updates your policy.</Text>
@@ -95,9 +110,11 @@ export default function DependantRequestScreen() {
         </View>
         <Text style={styles.note}>Keep a scanned marriage or birth certificate ready; HR may ask for it before approving.</Text>
       </ScrollView>
+      {!!issue && <Text style={styles.footerIssue}>{issue}</Text>}
       <View style={styles.footer}>
         <Button label="Submit for approval" onPress={submit} loading={saving} disabled={!valid} style={{ flex: 1 }} />
       </View>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }
@@ -124,4 +141,5 @@ const styles = StyleSheet.create({
   chipTextActive: { color: Colors.white },
   note: { fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17 },
   footer: { flexDirection: 'row', padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
+  footerIssue: { backgroundColor: Colors.softRose, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
 });

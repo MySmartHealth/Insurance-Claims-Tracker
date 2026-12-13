@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { openEmail, openPhone } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { getEscalation } from '../../services/member';
@@ -37,7 +38,7 @@ export default function EscalationScreen() {
         {items && !items.length && <Text style={styles.none}>No escalation contacts available.</Text>}
         <View style={styles.helpline}>
           <Text style={styles.helplineTitle}>General helpdesk</Text>
-          <TouchableOpacity onPress={() => Linking.openURL(`mailto:${BRAND.supportEmail}`)}><Text style={styles.link}>{BRAND.supportEmail}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => openEmail(BRAND.supportEmail)}><Text style={styles.link}>{BRAND.supportEmail}</Text></TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -56,10 +57,10 @@ function Group({ title, contacts }: { title: string; contacts: EscalationContact
             <Text style={styles.levelName}>{c.levelName}</Text>
             <View style={styles.actions}>
               {c.email && c.email !== '-' && (
-                <TouchableOpacity onPress={() => Linking.openURL(`mailto:${c.email}`)}><Text style={styles.link}>{c.email}</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEmail(c.email)}><Text style={styles.link}>{c.email}</Text></TouchableOpacity>
               )}
               {c.phone && c.phone !== '-' && (
-                <TouchableOpacity onPress={() => Linking.openURL(`tel:${c.phone}`)}><Text style={styles.link}>{c.phone}</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openPhone(String(c.phone))}><Text style={styles.link}>{c.phone}</Text></TouchableOpacity>
               )}
             </View>
           </View>

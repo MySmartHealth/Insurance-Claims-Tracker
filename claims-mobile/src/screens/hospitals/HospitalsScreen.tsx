@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollView, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { openMap, openPhone } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
@@ -48,7 +49,7 @@ export default function HospitalsScreen() {
   }, [load]);
 
   const openMaps = (h: ApiHospital) =>
-    Linking.openURL(`geo:0,0?q=${encodeURIComponent(`${h.HospitalName}, ${h.Address}, ${h.City} ${h.Pincode}`)}`);
+    openMap(`${h.HospitalName}, ${h.Address}, ${h.City} ${h.Pincode}`);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -101,7 +102,7 @@ export default function HospitalsScreen() {
                 <Icon name="chevron-right" size={16} color={Colors.accent} />
               </TouchableOpacity>
               {!!h.PhoneNo && (
-                <TouchableOpacity style={styles.mapBtn} onPress={() => Linking.openURL(`tel:${h.PhoneNo}`)}>
+                <TouchableOpacity style={styles.mapBtn} onPress={() => openPhone(String(h.PhoneNo))}>
                   <Text style={styles.mapBtnText}>Call</Text>
                 </TouchableOpacity>
               )}

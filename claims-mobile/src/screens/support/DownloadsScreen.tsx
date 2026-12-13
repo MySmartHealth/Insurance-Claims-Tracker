@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { openDocument } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { getDownloads, getNonCashlessForms } from '../../services/member';
@@ -29,7 +30,7 @@ export default function DownloadsScreen() {
         const url = String(d.url || d.file || (d as any).file_url || (d as any).link || '');
         const name = String(d.title || d.name || (d as any).form_name || `Document ${i + 1}`);
         return (
-          <TouchableOpacity key={String(d.id ?? `${title}-${i}`)} style={styles.row} onPress={() => url && Linking.openURL(url)} disabled={!url} activeOpacity={0.85}>
+          <TouchableOpacity key={String(d.id ?? `${title}-${i}`)} style={styles.row} onPress={() => url && openDocument(url)} disabled={!url} activeOpacity={0.85}>
             <View style={styles.icon}><Icon name="file" size={18} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{name}</Text>

@@ -2,7 +2,7 @@ import React from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { Colors, Typography } from '../theme';
 import { useAuthStore } from '../store/useAuthStore';
 import Icon, { IconName } from '../components/Icon';
@@ -87,7 +87,11 @@ function MainTabs() {
         headerShown: false,
         tabBarStyle: tabStyles.tabBar,
         tabBarShowLabel: false,
-        tabBarBackground: () => <GlassCard tone="light" intensity={60} radius={0} style={StyleSheet.absoluteFill} />,
+        // Android has no live blur here, so a see-through bar lets tiles bleed under the labels.
+        tabBarBackground: () =>
+          Platform.OS === 'android'
+            ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.97)' }]} />
+            : <GlassCard tone="light" intensity={60} radius={0} style={StyleSheet.absoluteFill} />,
       }}
     >
       {TABS.map((tab) => (
