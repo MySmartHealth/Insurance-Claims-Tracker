@@ -1,4 +1,4 @@
-import { api, session } from './api';
+import { api } from './api';
 import {
   ApiClaim,
   ApiHospital,
@@ -7,40 +7,13 @@ import {
   Dashboard,
   DownloadItem,
   EcardInfo,
-  LoginResponse,
   MemberProfile,
   Paginated,
   PolicyEscalation,
   Beneficiary,
 } from '../types/api';
 
-// ─── Auth ─────────────────────────────────────────────────
-
-export const login = async (username: string, password: string, entityName?: string) => {
-  const { data } = await api.post<LoginResponse>('/api/v2/auth/login/', {
-    username: username.trim(),
-    password,
-    ...(entityName ? { entity_name: entityName } : {}),
-  });
-  await session.save(data.token, data.refresh_token);
-  return data;
-};
-
-export const logout = async () => {
-  try {
-    await api.post('/api/v2/auth/logout/', {});
-  } catch {
-    // the token may already be invalid; clearing locally is what matters
-  }
-  await session.clear();
-};
-
-export const requestPasswordReset = async (usernameOrEmail: string) => {
-  const value = usernameOrEmail.trim();
-  const body = value.includes('@') ? { email: value } : { username: value };
-  const { data } = await api.post('/api/v2/auth/password-reset/request/', body);
-  return data;
-};
+// ─── Login helpers ────────────────────────────────────────
 
 export const listCorporates = async (): Promise<{ id: string; name: string }[]> => {
   const { data } = await api.get('/api/v2/member/corporates/');
@@ -61,8 +34,8 @@ export const getDependents = async (): Promise<Beneficiary[]> => {
   return Array.isArray(data) ? data : data?.results ?? [];
 };
 
-export const getClaims = async (page = 1) =>
-  (await api.get<Paginated<ApiClaim>>('/api/v2/member/claims/', { params: { page } })).data;
+export const getClaims = async (page = 1, search?: string) =>
+  (await api.get<Paginated<ApiClaim>>('/api/v2/member/claims/', { params: { page, page_size: 50, ...(search ? { search } : {}) } })).data;
 
 export const getClaimIntimations = async (page = 1) =>
   (await api.get<Paginated<ClaimIntimation>>('/api/v2/member/claim-intimation/', { params: { page } })).data;
@@ -83,30 +56,45 @@ export const searchHospitals = async (q: HospitalQuery) =>
 export const getEcard = async (policyNo?: string) =>
   (await api.get<EcardInfo>('/api/v2/member/ecard/', { params: policyNo ? { policy_no: policyNo } : {} })).data;
 
-// Returns PDF bytes (base64) for the given policy/certificate, or throws with the
-// insurer's message when the upstream e-card service is unavailable (HTTP 424).
-export const downloadEcard = async (policyNo: string, certificateNo: string) => {
+// E-card download (§6.6): the server may return a PDF, a URL or base64 JSON;
+// 424 when the insurer/TPA is unavailable.
+export type EcardFile = { kind: 'bytes'; bytes: ArrayBuffer; contentType: string } | { kind: 'url'; url: string } | { kind: 'base64'; base64: string; contentType: string };
+
+const decode = (buf: ArrayBuffer) => {
+  const u = new Uint8Array(buf);
+  let out = '';
+  for (let i = 0; i < Math.min(u.length, 200000); i++) out += String.fromCharCode(u[i]);
+  return out;
+};
+
+export const downloadEcard = async (policyNo: string, memberId: string, certificateNo: string): Promise<EcardFile> => {
   try {
     const res = await api.get('/api/v2/member/ecard/download/', {
-      params: { policy_no: policyNo, certificate_no: certificateNo },
+      params: { policy_no: policyNo, member_id: memberId, certificate_no: certificateNo },
       responseType: 'arraybuffer',
+      timeout: 60000,
     });
     const type = String(res.headers['content-type'] ?? '');
-    return { bytes: res.data as ArrayBuffer, contentType: type };
+    const bytes = res.data as ArrayBuffer;
+    if (/json/i.test(type)) {
+      const j = JSON.parse(decode(bytes));
+      const url = j.ecardUrl || j.ecard_url || j.url || j.file_url;
+      const b64 = j.ecard_bytes || j.base64 || j.file_base64 || j.content_base64;
+      if (url) return { kind: 'url', url };
+      if (b64) return { kind: 'base64', base64: String(b64).replace(/^data:[^,]+,/, ''), contentType: j.content_type || 'application/pdf' };
+      throw new Error(j.error || j.detail || 'E-card not available for this member.');
+    }
+    return { kind: 'bytes', bytes, contentType: type || 'application/pdf' };
   } catch (error: any) {
-    // Error bodies arrive as bytes because of responseType; decode them so the
-    // insurer's message (e.g. HTTP 424 upstream failure) reaches the user.
     const data = error?.response?.data;
     if (data instanceof ArrayBuffer) {
-      const text = String.fromCharCode(...new Uint8Array(data).slice(0, 4000));
+      let msg = '';
       try {
-        const json = JSON.parse(text);
-        const msg = json.error || json.detail || text;
-        throw new Error(/HTTP error for/i.test(msg) ? "The insurer's e-card service is not responding right now. Please try again later." : msg);
-      } catch (e: any) {
-        if (e?.message && !/Unexpected token|JSON/.test(e.message)) throw e;
-        throw new Error("The insurer's e-card service is not responding right now. Please try again later.");
-      }
+        const j = JSON.parse(decode(data));
+        msg = j.error || j.detail || '';
+      } catch {}
+      if (error.response.status === 424 || /HTTP error for/i.test(msg)) throw new Error("The insurer's e-card service is not responding right now. Please try again later.");
+      throw new Error(msg || 'Unable to download e-card.');
     }
     throw error;
   }
@@ -122,62 +110,45 @@ export const getDownloads = async (): Promise<DownloadItem[]> => {
   return Array.isArray(data) ? data : data?.results ?? [];
 };
 
-// ─── Claim documents (reimbursement packet) ────────────────
+export const getNonCashlessForms = async (): Promise<DownloadItem[]> => {
+  const { data } = await api.get('/api/v2/member/non-cashless-forms/');
+  return Array.isArray(data) ? data : data?.results ?? [];
+};
 
-// Same multipart contract as the employee portal's "File a claim" form.
-export const CLAIM_SUBMIT_PATH = '/api/v3/insurance/ops/prepost-claim/';
+export const getEnrollmentStatus = async () =>
+  (await api.get<{ is_open: boolean; code?: string; start_date?: string; end_date?: string; url?: string }>('/api/v2/member/enrollment-status/')).data;
 
-export type DocumentType =
-  | 'hospital_bills'
-  | 'discharge_summary'
-  | 'claim_form'
-  | 'investigation'
-  | 'pharmacy_bills'
-  | 'consultations'
-  | 'neft_cheque'
-  | 'other';
+// ─── Policy terms & documents (§6.3) ───────────────────────
 
-export const DOCUMENT_TYPES: { value: DocumentType; label: string; hint: string }[] = [
-  { value: 'hospital_bills', label: 'Hospital bill & receipts', hint: 'Final bill with item-wise break-up and payment receipts' },
-  { value: 'discharge_summary', label: 'Discharge summary', hint: 'If you were admitted' },
-  { value: 'claim_form', label: 'Claim form', hint: 'Filled in and signed' },
-  { value: 'investigation', label: 'Test reports', hint: 'Lab and investigation reports' },
-  { value: 'pharmacy_bills', label: 'Pharmacy bills', hint: 'With the matching prescriptions' },
-  { value: 'consultations', label: 'Prescriptions / consultation notes', hint: 'Doctor prescriptions' },
-  { value: 'neft_cheque', label: 'Cancelled cheque / passbook', hint: 'So the insurer can pay you' },
-  { value: 'other', label: 'Other', hint: 'E-card copy, photo ID, anything else' },
-];
-
-export const UPLOAD_LIMITS = { maxFiles: 12, maxFileMb: 10, maxTotalMb: 25 };
-
-export interface ClaimPacket {
-  policyNumber: string;
-  patientId: string | number;
-  hospitalName: string;
-  admissionDate: string;
-  dischargeDate?: string;
-  diagnosis: string;
-  amount: number;
-  benefit?: string;
-  files: { uri: string; name: string; mimeType: string; type: DocumentType }[];
+export interface PolicyTerms {
+  policyNo: string;
+  policyName: string;
+  policyType: string;
+  insurer: string;
+  summary: string;
+  highlights: string[];
+  sections: { title: string; content: string }[];
 }
 
-export const submitClaimPacket = async (p: ClaimPacket) => {
-  const form = new FormData();
-  form.append('policy_number', p.policyNumber);
-  form.append('patient_id', String(p.patientId));
-  form.append('hospital_name', p.hospitalName.trim());
-  form.append('date_of_admission', p.admissionDate);
-  form.append('date_of_discharge', p.dischargeDate || '');
-  form.append('diagnosis', p.diagnosis.trim());
-  if (p.benefit) form.append('benefit', p.benefit);
-  form.append('claim_amount', String(p.amount));
-  for (const f of p.files) {
-    form.append('documents', { uri: f.uri, name: f.name, type: f.mimeType } as any);
-    form.append('document_types', f.type);
+export const getPolicyTerms = async (policyNo: string) =>
+  (await api.get<PolicyTerms>(`/api/v2/member/policies/${encodeURIComponent(policyNo)}/terms/`)).data;
+
+export const POLICY_DOCUMENTS = [
+  { key: 'policy_copy', label: 'Policy copy' },
+  { key: 'one_page_note', label: 'One-page benefit note' },
+  { key: 'claim_form', label: 'Claim form' },
+  { key: 'escalation_matrix', label: 'Escalation matrix' },
+] as const;
+
+export const downloadPolicyDocument = async (policyNo: string, docKey: string) => {
+  const res = await api.get(`/api/v2/member/policies/${encodeURIComponent(policyNo)}/documents/${docKey}/`, { responseType: 'arraybuffer', timeout: 60000 });
+  const type = String(res.headers['content-type'] ?? '');
+  if (/json/i.test(type)) {
+    const j = JSON.parse(decode(res.data as ArrayBuffer));
+    if (j.url || j.file_url) return { kind: 'url' as const, url: j.url || j.file_url };
+    throw new Error(j.error || j.detail || 'This document is not uploaded yet.');
   }
-  const { data } = await api.post(CLAIM_SUBMIT_PATH, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
-  return data;
+  return { kind: 'bytes' as const, bytes: res.data as ArrayBuffer, contentType: type || 'application/pdf' };
 };
 
 // ─── Dependants (life-event request, approved by HR) ───────
@@ -193,8 +164,10 @@ export interface DependantRequest {
   Gender: 'MALE' | 'FEMALE';
 }
 
-export const submitDependantRequest = async (req: DependantRequest) =>
-  (await api.post('/api/v2/member/dependents/', req)).data;
+export const submitDependantRequest = async (req: DependantRequest) => {
+  const res = await api.post('/api/v2/member/dependents/', req);
+  return { pendingApproval: res.status === 202, ...(res.data || {}) } as { pendingApproval: boolean; request_id?: string; status?: string };
+};
 
 // ─── Care concierge ────────────────────────────────────────
 

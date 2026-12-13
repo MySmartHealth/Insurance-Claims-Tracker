@@ -9,6 +9,11 @@ import Icon, { IconName } from '../components/Icon';
 import GlassCard from '../components/GlassCard';
 
 import LoginScreen from '../screens/auth/LoginScreen';
+import SignupScreen from '../screens/auth/SignupScreen';
+import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
+import OnboardingScreen from '../screens/auth/OnboardingScreen';
+import TpaClaimScreen from '../screens/claims/TpaClaimScreen';
+import DownloadsScreen from '../screens/support/DownloadsScreen';
 import DashboardScreen from '../screens/dashboard/DashboardScreen';
 import ECardsScreen from '../screens/ecards/ECardsScreen';
 import ClaimsListScreen from '../screens/claims/ClaimsListScreen';
@@ -25,8 +30,13 @@ import DependantRequestScreen from '../screens/profile/DependantRequestScreen';
 import EnrollmentScreen from '../screens/enrollment/EnrollmentScreen';
 
 export type RootStackParamList = {
-  Auth: undefined;
+  Auth: { username?: string } | undefined;
+  Signup: undefined;
+  ForgotPassword: { username?: string; entity?: string } | undefined;
+  Onboarding: undefined;
   Main: undefined;
+  TpaClaim: { recordId: number };
+  Downloads: undefined;
   ClaimDetail: { claim: any; kind: 'claim' | 'intimation' };
   NewClaim: { policyNumber?: string } | undefined;
   ClaimDocuments: { claim?: any; policyNumber?: string } | undefined;
@@ -106,6 +116,7 @@ function MainTabs() {
 export default function Navigation() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isLoading = useAuthStore((s) => s.isLoading);
+  const needsOnboarding = useAuthStore((s) => s.needsOnboarding);
 
   if (isLoading) {
     return (
@@ -118,10 +129,14 @@ export default function Navigation() {
   return (
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isAuthenticated ? (
+        {isAuthenticated && needsOnboarding ? (
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+        ) : isAuthenticated ? (
           <>
             <Stack.Screen name="Main" component={MainTabs} />
             <Stack.Screen name="ClaimDetail" component={ClaimDetailScreen} />
+            <Stack.Screen name="TpaClaim" component={TpaClaimScreen} />
+            <Stack.Screen name="Downloads" component={DownloadsScreen} />
             <Stack.Screen name="NewClaim" component={NewClaimScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="ClaimDocuments" component={ClaimDocumentsScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="Escalation" component={EscalationScreen} />
@@ -131,7 +146,11 @@ export default function Navigation() {
             <Stack.Screen name="Enrollment" component={EnrollmentScreen} />
           </>
         ) : (
-          <Stack.Screen name="Auth" component={LoginScreen} />
+          <>
+            <Stack.Screen name="Auth" component={LoginScreen} />
+            <Stack.Screen name="Signup" component={SignupScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          </>
         )}
       </Stack.Navigator>
     </NavigationContainer>

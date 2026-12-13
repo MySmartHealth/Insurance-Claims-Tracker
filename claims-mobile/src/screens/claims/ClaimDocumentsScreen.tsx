@@ -1,17 +1,17 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { submitClaimPacket, DOCUMENT_TYPES, DocumentType, UPLOAD_LIMITS, relationLabel } from '../../services/member';
+import * as FileSystem from 'expo-file-system/legacy';
+import { listTpaClaims, uploadTpaDocuments, TPA_DOCUMENTS, TpaDocKey, TpaClaim } from '../../services/tpaClaims';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
-import Input from '../../components/Input';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
-import { formatINR, titleCase, todayISO } from '../../utils/format';
+import Spot from '../../components/Spots';
+import { formatINR, formatDateShort, titleCase } from '../../utils/format';
 
 interface PickedFile {
   id: string;
@@ -19,97 +19,87 @@ interface PickedFile {
   name: string;
   mimeType: string;
   size: number;
-  type: DocumentType;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const nextType = (used: DocumentType[]): DocumentType => DOCUMENT_TYPES.find((t) => !used.includes(t.value))?.value ?? 'other';
+const LIMITS = { maxFileMb: 10, maxTotalMb: 25 };
 
-// Reimbursement packet: bills and documents for a claim, sent to the TPA.
+// Step 3 of a TPA claim (§6.4 B): mandatory documents, sent as base64 with the
+// web stepper's keys. Files are read from app-private cache only.
 export default function ClaimDocumentsScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const seed = route.params?.claim ?? {};
-  const dashboard = useAuthStore((s) => s.dashboard);
-  const policies = useMemo(() => (dashboard?.policies ?? []).filter((p) => !/gpa|accident/i.test(p.policy.productName)), [dashboard]);
-  const main = primaryPolicy(dashboard);
-
-  const [policyNo, setPolicyNo] = useState<string | undefined>(route.params?.policyNumber ?? seed.PolicyNumber ?? main?.policy.policyNumber);
-  const policy = policies.find((p) => p.policy.policyNumber === policyNo) ?? policies[0];
-  const members = policy?.beneficiaries ?? [];
-  const [memberId, setMemberId] = useState<number | undefined>();
-  const member = members.find((m) => m.id === memberId) ?? members.find((m) => m.InsuredName === seed.InsuredName) ?? members[0];
-
-  const [hospital, setHospital] = useState<string>(seed.HospitalName ?? '');
-  const [diagnosis, setDiagnosis] = useState<string>(seed.Illness ?? '');
-  const [doa, setDoa] = useState<string>(seed.DOA ?? todayISO());
-  const [dod, setDod] = useState<string>(seed.DOD ?? '');
-  const [amount, setAmount] = useState<string>(seed.ClaimAmount ? String(seed.ClaimAmount) : '');
-  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [claim, setClaim] = useState<TpaClaim | null>(route.params?.claim ?? null);
+  const [choices, setChoices] = useState<TpaClaim[] | null>(null);
+  const [files, setFiles] = useState<Record<string, PickedFile[]>>({});
+  const [active, setActive] = useState<TpaDocKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const totalMb = files.reduce((n, f) => n + f.size, 0) / (1024 * 1024);
-  const hasBill = files.some((f) => f.type === 'hospital_bills' || f.type === 'pharmacy_bills');
-  const valid = !!policy && !!member && hospital.trim().length > 2 && diagnosis.trim().length > 2 && DATE_RE.test(doa) && (!dod || DATE_RE.test(dod)) && parseFloat(amount) > 0 && files.length > 0 && hasBill && totalMb <= UPLOAD_LIMITS.maxTotalMb;
+  useEffect(() => {
+    if (claim) return;
+    listTpaClaims()
+      .then((d) => setChoices(d.results))
+      .catch(() => setChoices([]));
+  }, [claim]);
 
-  const addFiles = (picked: { uri: string; name: string; mimeType: string; size: number }[]) => {
-    setFiles((prev) => {
-      const next = [...prev];
-      for (const p of picked) {
-        if (next.length >= UPLOAD_LIMITS.maxFiles) break;
-        if (p.size > UPLOAD_LIMITS.maxFileMb * 1024 * 1024) {
-          Alert.alert('File too large', `${p.name} is over ${UPLOAD_LIMITS.maxFileMb} MB.`);
-          continue;
-        }
-        next.push({ id: `${Date.now()}-${next.length}`, ...p, type: nextType(next.map((f) => f.type)) });
+  const all = Object.values(files).flat();
+  const totalMb = all.reduce((n, f) => n + f.size, 0) / (1024 * 1024);
+  const missing = TPA_DOCUMENTS.filter((d) => !(files[d.key] ?? []).length);
+
+  const add = (key: TpaDocKey, picked: Omit<PickedFile, 'id'>[]) => {
+    const ok = picked.filter((p) => {
+      if (p.size > LIMITS.maxFileMb * 1024 * 1024) {
+        Alert.alert('File too large', `${p.name} is over ${LIMITS.maxFileMb} MB.`);
+        return false;
       }
-      return next;
+      return true;
     });
+    setFiles((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), ...ok.map((p, i) => ({ ...p, id: `${Date.now()}-${i}` }))] }));
+    setActive(null);
   };
 
-  const pickFromGallery = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Permission needed', 'Allow photo access to attach bills.');
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true, selectionLimit: UPLOAD_LIMITS.maxFiles });
-    if (!res.canceled) addFiles(res.assets.map((a, i) => ({ uri: a.uri, name: a.fileName || `photo-${Date.now()}-${i}.jpg`, mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
+  const pick = async (key: TpaDocKey, source: 'camera' | 'gallery' | 'file') => {
+    if (source === 'file') {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: true, copyToCacheDirectory: true });
+      if (!res.canceled) add(key, res.assets.map((a) => ({ uri: a.uri, name: a.name, mimeType: a.mimeType || 'application/pdf', size: a.size || 0 })));
+      return;
+    }
+    const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return Alert.alert('Permission needed', source === 'camera' ? 'Allow camera access to photograph documents.' : 'Allow photo access to attach documents.');
+    const res = source === 'camera' ? await ImagePicker.launchCameraAsync({ quality: 0.7 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true });
+    if (!res.canceled) add(key, res.assets.map((a, i) => ({ uri: a.uri, name: a.fileName || `${key}-${Date.now()}-${i}.jpg`, mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
   };
-
-  const takePhoto = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Permission needed', 'Allow camera access to photograph bills.');
-    const res = await ImagePicker.launchCameraAsync({ quality: 0.8 });
-    if (!res.canceled) addFiles(res.assets.map((a) => ({ uri: a.uri, name: a.fileName || `photo-${Date.now()}.jpg`, mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
-  };
-
-  const pickPdf = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: true, copyToCacheDirectory: true });
-    if (!res.canceled) addFiles(res.assets.map((a) => ({ uri: a.uri, name: a.name, mimeType: a.mimeType || 'application/pdf', size: a.size || 0 })));
-  };
-
-  const cycleType = (id: string) =>
-    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, type: DOCUMENT_TYPES[(DOCUMENT_TYPES.findIndex((t) => t.value === f.type) + 1) % DOCUMENT_TYPES.length].value } : f)));
 
   const submit = async () => {
-    if (!policy || !member) return;
+    if (!claim) return;
+    if (missing.length) {
+      const go = await new Promise<boolean>((resolve) =>
+        Alert.alert('Some documents missing', `Not attached: ${missing.map((m) => m.label.split(' (')[0]).join(', ')}.\n\nThe TPA may raise a query. Submit anyway?`, [
+          { text: 'Add more', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Submit', onPress: () => resolve(true) },
+        ])
+      );
+      if (!go) return;
+    }
+    if (totalMb > LIMITS.maxTotalMb) return Alert.alert('Too large', `Total size is ${totalMb.toFixed(1)} MB; the limit is ${LIMITS.maxTotalMb} MB. Remove some files or use smaller photos.`);
     setSubmitting(true);
     try {
-      const res = await submitClaimPacket({
-        policyNumber: policy.policy.policyNumber,
-        patientId: member.id,
-        hospitalName: hospital,
-        admissionDate: doa,
-        dischargeDate: dod || undefined,
-        diagnosis,
-        amount: parseFloat(amount),
-        files: files.map((f) => ({ uri: f.uri, name: f.name, mimeType: f.mimeType, type: f.type })),
-      });
-      const ref = res?.claim?.claim_number || res?.claim?.id || res?.id;
-      Alert.alert('Documents submitted', `${files.length} file${files.length === 1 ? '' : 's'} sent to the TPA${ref ? ` (ref ${ref})` : ''}. You can track the claim under Claims.`, [
-        { text: 'View Claims', onPress: () => navigation.navigate('Main', { screen: 'Claims' }) },
-      ]);
-    } catch (error: any) {
-      if (error?.response?.status === 409) Alert.alert('Already submitted', 'A claim with these details already exists. Check Claims for its status.');
-      else Alert.alert('Could not submit', apiErrorMessage(error));
+      const documents = [];
+      for (const [key, list] of Object.entries(files)) {
+        for (const f of list) {
+          const base64 = await FileSystem.readAsStringAsync(f.uri, { encoding: FileSystem.EncodingType.Base64 });
+          documents.push({ doc_key: key as TpaDocKey, file_name: f.name, base64 });
+        }
+      }
+      const res = await uploadTpaDocuments({ provider_code: claim.provider_code, record_id: claim.id, claim_number: claim.tpa_claim_number, documents });
+      if (res && res.success === false) {
+        Alert.alert('Not accepted by the TPA', 'The TPA did not accept the upload. Try again, or contact your broker.');
+        return;
+      }
+      // remove temporary copies (§13)
+      await Promise.all(all.map((f) => FileSystem.deleteAsync(f.uri, { idempotent: true }).catch(() => {})));
+      Alert.alert('Documents submitted', `${documents.length} file${documents.length === 1 ? '' : 's'} sent to the TPA for claim ${claim.tpa_claim_number}.`, [{ text: 'OK', onPress: () => navigation.goBack() }]);
+    } catch (e) {
+      Alert.alert('Upload failed', apiErrorMessage(e));
     } finally {
       setSubmitting(false);
     }
@@ -119,101 +109,76 @@ export default function ClaimDocumentsScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
-        <Text style={styles.headerTitle}>Submit Claim Documents</Text>
+        <Text style={styles.headerTitle}>Claim documents</Text>
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Text style={styles.stepTitle}>Reimbursement packet</Text>
-        <Text style={styles.stepSubtitle}>Add your bills and documents. PDF, JPG or PNG, up to {UPLOAD_LIMITS.maxFileMb} MB each and {UPLOAD_LIMITS.maxFiles} files.</Text>
-
-        <Text style={styles.fieldLabel}>POLICY & MEMBER</Text>
-        <View style={styles.chipRow}>
-          {policies.map((p) => {
-            const active = p.policy.policyNumber === policy?.policy.policyNumber;
-            return (
-              <TouchableOpacity key={p.policy.policyNumber} style={[styles.chip, active && styles.chipActive]} onPress={() => { setPolicyNo(p.policy.policyNumber); setMemberId(undefined); }}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{p.policy.productName}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <View style={[styles.chipRow, { marginBottom: Spacing.lg }]}>
-          {members.map((m) => {
-            const active = m.id === member?.id;
-            return (
-              <TouchableOpacity key={m.id} style={[styles.chip, active && styles.chipActiveRose]} onPress={() => setMemberId(m.id)}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{relationLabel(m.RELATIONTXT)} ({titleCase(m.InsuredName).split(' ')[0]})</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <Input label="Hospital or clinic" value={hospital} onChangeText={setHospital} placeholder="Where were you treated?" />
-        <Input label="Illness / diagnosis" value={diagnosis} onChangeText={setDiagnosis} placeholder="e.g. Dengue fever" />
-        <Input label="Date of admission / treatment" value={doa} onChangeText={setDoa} placeholder="YYYY-MM-DD" />
-        <Input label="Date of discharge (optional)" value={dod} onChangeText={setDod} placeholder="YYYY-MM-DD" hint="Leave blank for OPD" />
-        <Input label="Amount claimed (₹)" value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="Total of the bills attached" />
-
-        <Text style={styles.fieldLabel}>DOCUMENTS</Text>
-        <View style={styles.uploadRow}>
-          {[
-            { label: 'Camera', icon: 'plus' as const, onPress: takePhoto },
-            { label: 'Gallery', icon: 'card' as const, onPress: pickFromGallery },
-            { label: 'PDF / files', icon: 'file' as const, onPress: pickPdf },
-          ].map((b) => (
-            <TouchableOpacity key={b.label} style={styles.uploadBtn} onPress={b.onPress}>
-              <View style={styles.uploadIcon}><Icon name={b.icon} size={20} color={Colors.white} /></View>
-              <Text style={styles.uploadLabel}>{b.label}</Text>
+      {!claim ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={{ alignItems: 'center' }}><Spot name="upload" size={120} /></View>
+          <Text style={styles.h1}>Which claim are these for?</Text>
+          <Text style={styles.sub}>Documents are attached to a claim registered with the TPA.</Text>
+          {!choices && <ActivityIndicator color={Colors.primary} />}
+          {choices?.map((c) => (
+            <TouchableOpacity key={c.id} style={styles.choice} onPress={() => setClaim(c)}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.choiceRef}>{c.tpa_claim_number}</Text>
+                <Text style={styles.choiceName}>{titleCase(c.patient_name)} · {titleCase(c.hospital_name)}</Text>
+                <Text style={styles.choiceMeta}>{formatDateShort(c.date_of_admission)} · {formatINR(c.claim_amount)}</Text>
+              </View>
+              <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
             </TouchableOpacity>
           ))}
-        </View>
-
-        {files.length > 0 ? (
-          <View style={styles.docList}>
-            <Text style={styles.docListTitle}>{files.length} file{files.length === 1 ? '' : 's'} · {totalMb.toFixed(1)} MB · tap a label to change the document type</Text>
-            {files.map((f) => {
-              const t = DOCUMENT_TYPES.find((d) => d.value === f.type)!;
+          {choices && !choices.length && (
+            <>
+              <Text style={styles.sub}>You have no TPA claims yet. Intimate the claim first; then upload documents to it.</Text>
+              <Button label="Intimate a claim" onPress={() => navigation.replace('NewClaim')} />
+            </>
+          )}
+        </ScrollView>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <View style={styles.claimBar}>
+              <Text style={styles.choiceRef}>{claim.tpa_claim_number}</Text>
+              <Text style={styles.choiceName}>{titleCase(claim.patient_name)} · {formatINR(claim.claim_amount)}</Text>
+            </View>
+            <Text style={styles.sub}>Attach each document. PDF, JPG or PNG, up to {LIMITS.maxFileMb} MB each, {LIMITS.maxTotalMb} MB in total.</Text>
+            {TPA_DOCUMENTS.map((d) => {
+              const list = files[d.key] ?? [];
               return (
-                <View key={f.id} style={styles.docRow}>
-                  {f.mimeType.startsWith('image/') ? <Image source={{ uri: f.uri }} style={styles.thumb} /> : <View style={[styles.thumb, styles.pdfThumb]}><Text style={styles.pdfText}>PDF</Text></View>}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.docName} numberOfLines={1}>{f.name}</Text>
-                    <TouchableOpacity onPress={() => cycleType(f.id)} style={styles.typePill}>
-                      <Text style={styles.typeText}>{t.label}</Text>
-                      <Icon name="chevron-down" size={14} color={Colors.primary} />
-                    </TouchableOpacity>
+                <View key={d.key} style={[styles.docCard, list.length > 0 && styles.docCardDone]}>
+                  <View style={styles.docHead}>
+                    <View style={[styles.check, list.length > 0 && styles.checkDone]}>{list.length > 0 && <Text style={styles.checkMark}>✓</Text>}</View>
+                    <Text style={styles.docLabel}>{d.label}</Text>
+                    <TouchableOpacity onPress={() => setActive(active === d.key ? null : d.key)}><Text style={styles.link}>{list.length ? 'Add more' : 'Attach'}</Text></TouchableOpacity>
                   </View>
-                  <TouchableOpacity onPress={() => setFiles((p) => p.filter((x) => x.id !== f.id))} hitSlop={10}><Text style={styles.remove}>✕</Text></TouchableOpacity>
+                  {active === d.key && (
+                    <View style={styles.sources}>
+                      {([['camera', 'Camera'], ['gallery', 'Gallery'], ['file', 'PDF / file']] as const).map(([k, label]) => (
+                        <TouchableOpacity key={k} style={styles.source} onPress={() => pick(d.key, k)}>
+                          <Text style={styles.sourceText}>{label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                  {list.map((f) => (
+                    <View key={f.id} style={styles.fileRow}>
+                      {f.mimeType.startsWith('image/') ? <Image source={{ uri: f.uri }} style={styles.thumb} /> : <View style={[styles.thumb, styles.pdf]}><Text style={styles.pdfText}>PDF</Text></View>}
+                      <Text style={styles.fileName} numberOfLines={1}>{f.name}</Text>
+                      <TouchableOpacity onPress={() => setFiles((p) => ({ ...p, [d.key]: (p[d.key] ?? []).filter((x) => x.id !== f.id) }))} hitSlop={10}><Text style={styles.remove}>✕</Text></TouchableOpacity>
+                    </View>
+                  ))}
                 </View>
               );
             })}
+          </ScrollView>
+          <View style={styles.footer}>
+            <Text style={styles.footerMeta}>{all.length} file{all.length === 1 ? '' : 's'} · {totalMb.toFixed(1)} MB</Text>
+            <Button label="Submit to TPA" onPress={submit} loading={submitting} disabled={!all.length} style={{ flex: 1 }} />
           </View>
-        ) : (
-          <Text style={styles.hint}>Add at least one bill (hospital bill or pharmacy bill).</Text>
-        )}
-
-        <View style={styles.checklist}>
-          <Text style={styles.checklistTitle}>Document checklist</Text>
-          {DOCUMENT_TYPES.filter((d) => d.value !== 'other').map((d) => {
-            const have = files.some((f) => f.type === d.value);
-            return (
-              <View key={d.value} style={styles.checkRow}>
-                <View style={[styles.checkDot, have && styles.checkDotDone]}>{have && <Text style={styles.checkMark}>✓</Text>}</View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.checkLabel, have && { color: Colors.textTertiary }]}>{d.label}</Text>
-                  <Text style={styles.checkHint}>{d.hint}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-        {!!amount && parseFloat(amount) > 0 && <Text style={styles.total}>Claiming {formatINR(parseFloat(amount))}</Text>}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button label="Submit to TPA" onPress={submit} loading={submitting} disabled={!valid} style={{ flex: 1 }} />
-      </View>
+        </>
+      )}
     </SafeAreaView>
   );
 }
@@ -225,38 +190,30 @@ const styles = StyleSheet.create({
   closeBtnText: { fontSize: Typography.md, color: Colors.textPrimary },
   headerTitle: { fontSize: Typography.md, fontWeight: '700', color: Colors.textPrimary },
   scroll: { padding: Spacing.lg, paddingBottom: 40 },
-  stepTitle: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
-  stepSubtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg, lineHeight: 20 },
-  fieldLabel: { fontSize: Typography.xs, fontWeight: '600', color: Colors.textSecondary, marginBottom: Spacing.sm, textTransform: 'uppercase', letterSpacing: 0.6 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border },
-  chipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
-  chipActiveRose: { backgroundColor: Colors.rose, borderColor: Colors.rose },
-  chipText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
-  chipTextActive: { color: Colors.white },
-  uploadRow: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.base },
-  uploadBtn: { flex: 1, alignItems: 'center', backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.md, borderWidth: 1, borderColor: Colors.divider, ...Shadow.xs },
-  uploadIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  uploadLabel: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textPrimary },
-  docList: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.md, borderWidth: 1, borderColor: Colors.divider, marginBottom: Spacing.base },
-  docListTitle: { fontSize: Typography.xs, color: Colors.textTertiary, marginBottom: Spacing.sm },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.divider },
-  thumb: { width: 44, height: 44, borderRadius: Radius.sm, backgroundColor: Colors.surface },
-  pdfThumb: { alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.softRose },
-  pdfText: { fontSize: 11, fontWeight: '800', color: Colors.rose },
-  docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary },
-  typePill: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: Colors.lavender, borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: 3, marginTop: 4 },
-  typeText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primary },
-  remove: { color: Colors.textTertiary, fontSize: Typography.md, paddingHorizontal: 4 },
-  hint: { fontSize: Typography.xs, color: Colors.rose, marginBottom: Spacing.base },
-  checklist: { backgroundColor: Colors.lavender, borderRadius: Radius.lg, padding: Spacing.base },
-  checklistTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, marginBottom: Spacing.sm },
-  checkRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', marginBottom: Spacing.sm },
-  checkDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  checkDotDone: { backgroundColor: Colors.primary },
+  h1: { fontSize: Typography.xl, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center' },
+  sub: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginVertical: Spacing.md },
+  choice: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.divider, borderLeftWidth: 5, borderLeftColor: Colors.rose, ...Shadow.sm },
+  choiceRef: { fontSize: Typography.xs, fontWeight: '700', color: Colors.accent, fontFamily: 'monospace' },
+  choiceName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary, marginTop: 2 },
+  choiceMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  claimBar: { backgroundColor: Colors.lavender, borderRadius: Radius.md, padding: Spacing.md },
+  docCard: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.divider, ...Shadow.xs },
+  docCardDone: { borderColor: Colors.success },
+  docHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
+  checkDone: { backgroundColor: Colors.success, borderColor: Colors.success },
   checkMark: { color: Colors.white, fontSize: 11, fontWeight: '800' },
-  checkLabel: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary },
-  checkHint: { fontSize: Typography.xs, color: Colors.textSecondary },
-  total: { marginTop: Spacing.base, fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center' },
-  footer: { flexDirection: 'row', padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
+  docLabel: { flex: 1, fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary },
+  link: { color: Colors.rose, fontWeight: '800', fontSize: Typography.sm },
+  sources: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md },
+  source: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.md, backgroundColor: Colors.lavender },
+  sourceText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.primary },
+  fileRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.sm },
+  thumb: { width: 36, height: 36, borderRadius: Radius.sm, backgroundColor: Colors.surface },
+  pdf: { alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.softRose },
+  pdfText: { fontSize: 10, fontWeight: '800', color: Colors.rose },
+  fileName: { flex: 1, fontSize: Typography.xs, color: Colors.textSecondary },
+  remove: { color: Colors.textTertiary, fontSize: Typography.base },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
+  footerMeta: { fontSize: Typography.xs, color: Colors.textTertiary },
 });

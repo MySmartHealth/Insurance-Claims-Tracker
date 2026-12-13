@@ -12,7 +12,7 @@ export interface ClaimRow {
   subtitle: string; // hospital / illness
   amount: string; // already formatted
   raw: any;
-  kind: 'claim' | 'intimation';
+  kind: 'claim' | 'intimation' | 'tpa';
 }
 
 const STATUS_STYLES: { match: RegExp; color: string; bg: string }[] = [

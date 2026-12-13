@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { relationLabel, policyKindLabel } from '../../services/member';
+import { relationLabel, policyKindLabel, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms } from '../../services/member';
+import { shareFile } from '../../utils/files';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
@@ -17,6 +18,27 @@ export default function PolicyScreen() {
   const main = primaryPolicy(dashboard);
   const [selected, setSelected] = useState<string | undefined>(main?.policy.policyNumber);
   const p = policies.find((x) => x.policy.policyNumber === selected) ?? main;
+  const [terms, setTerms] = useState<PolicyTerms | null>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [busyDoc, setBusyDoc] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTerms(null);
+    setTermsOpen(false);
+    if (p?.policy.policyNumber) getPolicyTerms(p.policy.policyNumber).then(setTerms).catch(() => setTerms(null));
+  }, [p?.policy.policyNumber]);
+
+  const openDoc = async (key: string, label: string) => {
+    if (!p) return;
+    setBusyDoc(key);
+    try {
+      await shareFile(await downloadPolicyDocument(p.policy.policyNumber, key), `${label}-${p.policy.policyNumber}`);
+    } catch (e: any) {
+      Alert.alert(label, e?.response?.status === 404 ? 'This document has not been uploaded for your policy yet.' : e?.message || 'Unable to open this document.');
+    } finally {
+      setBusyDoc(null);
+    }
+  };
 
   if (!p) {
     return (
@@ -104,23 +126,46 @@ export default function PolicyScreen() {
             <View style={[styles.sectionIcon, { backgroundColor: Colors.teal }]}><Icon name="file" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Policy Terms & Documents</Text>
-              <Text style={styles.sectionSummary}>{docs.length ? `${docs.length} document${docs.length === 1 ? '' : 's'} shared by your broker` : 'No documents shared for this policy yet'}</Text>
+              <Text style={styles.sectionSummary}>{terms?.summary ? 'Plain-language summary, highlights and downloads' : 'Policy copy, claim form and benefit note'}</Text>
             </View>
           </View>
-          {docs.length > 0 && (
-            <View style={styles.sectionBody}>
-              {docs.map((d, i) => {
-                const url = String(d.url || d.file || '');
-                const name = String(d.title || d.name || `Document ${i + 1}`);
-                return (
-                  <TouchableOpacity key={String(d.id ?? i)} style={styles.docRow} onPress={() => url && Linking.openURL(url)} disabled={!url}>
-                    <Icon name="download" size={18} color={url ? Colors.accent : Colors.textTertiary} />
-                    <Text style={[styles.docName, !url && { color: Colors.textTertiary }]}>{name}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
+          <View style={styles.sectionBody}>
+            {terms && (
+              <>
+                {terms.highlights.slice(0, termsOpen ? undefined : 3).map((h) => (
+                  <View key={h} style={styles.bullet}>
+                    <View style={styles.bulletDot} />
+                    <Text style={styles.bulletText}>{h}</Text>
+                  </View>
+                ))}
+                {termsOpen && terms.sections.map((sec) => (
+                  <View key={sec.title} style={{ marginTop: Spacing.sm }}>
+                    <Text style={styles.termsTitle}>{sec.title}</Text>
+                    <Text style={styles.termsText}>{sec.content}</Text>
+                  </View>
+                ))}
+                <TouchableOpacity onPress={() => setTermsOpen((v) => !v)} style={{ marginVertical: Spacing.sm }}>
+                  <Text style={styles.docName}>{termsOpen ? 'Show less' : 'Read full terms'}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            {POLICY_DOCUMENTS.map((d) => (
+              <TouchableOpacity key={d.key} style={styles.docRow} onPress={() => openDoc(d.key, d.label)} disabled={!!busyDoc}>
+                {busyDoc === d.key ? <ActivityIndicator size="small" color={Colors.accent} /> : <Icon name="download" size={18} color={Colors.accent} />}
+                <Text style={styles.docName}>{d.label}</Text>
+              </TouchableOpacity>
+            ))}
+            {docs.map((d, i) => {
+              const url = String(d.url || d.file || '');
+              if (!url) return null;
+              return (
+                <TouchableOpacity key={String(d.id ?? i)} style={styles.docRow} onPress={() => Linking.openURL(url)}>
+                  <Icon name="download" size={18} color={Colors.accent} />
+                  <Text style={styles.docName}>{String(d.title || d.name || `Document ${i + 1}`)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {isModularPolicy(p.policy.productName, p.policy.policyType) && (
@@ -218,6 +263,11 @@ const styles = StyleSheet.create({
   memberName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },
   memberMeta: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
   memberSum: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary },
+  bullet: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', marginBottom: 6 },
+  bulletDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.rose, marginTop: 7 },
+  bulletText: { flex: 1, fontSize: Typography.sm, color: Colors.textPrimary, lineHeight: 20 },
+  termsTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, marginBottom: 2 },
+  termsText: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 18 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
   docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.accent },
   escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },

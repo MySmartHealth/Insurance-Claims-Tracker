@@ -102,6 +102,7 @@ export default function EnrollmentScreen() {
       ]);
     } catch (e: any) {
       if (e?.response?.data?.session_revalidate_required) setError('Your enrolment session expired. Reopen enrolment to continue.');
+      else if (e?.response?.status === 402) Alert.alert('Payment pending', 'Your optional-cover premium must be paid before the enrolment can be submitted. Complete the payment and submit again.');
       else Alert.alert('Could not submit', apiErrorMessage(e));
     } finally {
       setSubmitting(false);

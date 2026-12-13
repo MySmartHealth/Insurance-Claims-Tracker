@@ -6,24 +6,29 @@ Employees sign in with the login shared by HR and get their group mediclaim, OPD
 
 ## Backend
 
-The app talks directly to the InsureCorrect / Smart CRM member API (JWT) at `https://insurecorrect.smart-crm.in`:
+The app follows the **Smart CRM Mobile App API Integration** guide (`# Smart CRM Mobile App API Integration.txt`, v3.0) against the InsureCorrect tenant `https://insurecorrect.smart-crm.in` (broker slug `insurecorrect`).
 
-| Screen | Endpoint |
+| Area | Endpoints |
 |---|---|
-| Sign in | `POST /api/v2/auth/login/` (`username` = mobile or Portal Login ID, `password`, optional `entity_name`), `POST /api/v2/auth/token/refresh/` |
-| Home, Policy, E-Cards | `GET /api/v2/member/dashboard/` (member + policies with coverage and beneficiaries) |
-| Claims Center | `GET /api/v2/member/claims/`, `GET/POST /api/v2/member/claim-intimation/` |
-| Hospitals | `GET /api/v2/member/hospitals/?search=&city=&page=` |
-| E-card PDF | `GET /api/v2/member/ecard/download/?policy_no=&certificate_no=` |
-| Escalation | `GET /api/v2/member/escalation/` |
-| Profile | `GET/PATCH /api/v2/member/profile/`, `GET/POST /api/v2/member/dependents/` (life-event request) |
-| Claim documents | multipart `POST /api/v3/insurance/ops/prepost-claim/` with `documents` + `document_types` (confirm path with InsureCorrect) |
-| Help | `POST /api/v3/ai-benefits/concierge/chat/` (Care Concierge) + in-app FAQ |
-| Online enrolment | `POST /api/v2/member/enrollment/validate/` (enrolment code + employee ID + DOB) → window + plan/add-on config; `draft`, `submit`, `submission-status`, `payment/initiate` with `enrollment_session_token` |
+| Startup | `GET /api/v2/mobile/config/?slug=insurecorrect` (feature flags) |
+| Sign in | `POST /api/v2/auth/login/` with `portal_key: "employee"` (+ `entity_name`); username = Portal Login ID, verified email or phone, never EmpId |
+| Email-code login | `POST /api/v2/auth/employee/otp/request/` → `/verify/` |
+| Sign up | `POST /api/v2/auth/employee/signup/` → Portal Login ID |
+| Forgot password | `POST /api/v2/auth/password-reset/request/` → `/confirm/` |
+| First-login onboarding | `/api/v2/auth/onboarding/status|send-email-otp|complete/` when `must_change_password` / `must_verify_contact` |
+| Tokens | Bearer access (60 min); `POST /api/v2/mobile/auth/token/refresh/` rotates both tokens; stored in Keystore/Keychain (expo-secure-store) |
+| Push | `POST /api/v2/mobile/device/register|unregister/` with the FCM/APNs token |
+| Home, Policy, E-Cards | `GET /api/v2/member/dashboard/`, `/policies/<no>/terms/`, `/policies/<no>/documents/<doc_key>/`, `/ecard/download/` |
+| Claims (canonical) | `/api/v2/member/tpa-claims/`: `intimate` → `prepost` (bank) → `documents` (base64) → `status` / `query` |
+| Claim history | `GET /api/v2/member/claims/`; legacy broker notifications `/claim-intimation/` are shown read-only |
+| Hospitals, escalation, downloads | `/hospitals/`, `/escalation/`, `/downloads/`, `/non-cashless-forms/` |
+| Profile & family | `GET/PATCH /profile/`, `GET/POST /dependents/` (201 or 202 pending HR) |
+| Online enrolment | `GET /member/enrollment-status/`; `/member/enrollment/validate|draft|submit|payment/*` with `X-Enrollment-Session-Token` |
+| Help | `POST /api/v3/ai-benefits/concierge/chat/` (when `ai_chat` is enabled) + in-app FAQ |
 
-Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names, and the Wellness partner app links (`wellnessAppUrl`, `wellnessStoreUrl`), live in `claims-mobile/src/config/brand.ts`.
+Change the host in `claims-mobile/src/services/api.ts`. Broker, TPA and insurer display names, the broker slug and the Wellness partner app links live in `claims-mobile/src/config/brand.ts`.
 
-Claim status alerts: the app registers an Expo push token (shown under Profile → Help & notifications) and also raises local notifications when a claim status changes between refreshes. Server-side push needs an endpoint on the portal to store the token.
+Push needs Firebase Cloud Messaging for `com.way2wealth.w2whealth` (`google-services.json`); without it the app still raises local alerts when a claim status changes.
 
 ## Project layout
 
@@ -31,7 +36,10 @@ Claim status alerts: the app registers an Expo push token (shown under Profile �
 claims-mobile/
   App.tsx                  session restore + providers
   src/services/api.ts      axios client, token storage, refresh on 401
-  src/services/member.ts   typed member API calls
+  src/services/auth.ts     login, OTP, signup, reset, onboarding, push devices
+  src/services/member.ts   member data (dashboard, policies, e-card, hospitals, …)
+  src/services/tpaClaims.ts TPA claim submission (intimate → prepost → documents → status)
+  src/services/enrollment.ts online enrolment
   src/store/useAuthStore   session + cached dashboard
   src/screens/             dashboard, ecards, claims, hospitals, policy, support, profile, auth
   src/components/          Icon (SVG), Button, Input, ClaimCard

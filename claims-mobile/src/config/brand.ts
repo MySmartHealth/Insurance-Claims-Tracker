@@ -1,6 +1,8 @@
 // Names shown on the policy card, e-cards and footers. Change these in one place.
 export const BRAND = {
   appName: 'W2W Health',
+  // Smart CRM tenant: the API host selects the tenant DB; the slug is sent on login/config
+  brokerSlug: 'insurecorrect',
   broker: 'Way2Wealth Insurance Brokers Pvt Ltd',
   tpa: 'Medi Assist Insurance TPA Pvt Ltd',
   insurer: 'ICICI Lombard General Insurance',

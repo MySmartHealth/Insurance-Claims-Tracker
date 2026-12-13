@@ -7,6 +7,7 @@ import Navigation, { navigationRef } from './src/navigation';
 import { useAuthStore } from './src/store/useAuthStore';
 import { session, setSessionExpiredHandler, apiErrorMessage } from './src/services/api';
 import { getDashboard } from './src/services/member';
+import { getMobileConfig } from './src/services/auth';
 import { registerForPush, addNotificationTapListener } from './src/services/notifications';
 
 LogBox.ignoreLogs(['Push notifications require a physical device']);
@@ -17,10 +18,14 @@ export default function App() {
   const setDashboardError = useAuthStore((s) => s.setDashboardError);
   const reset = useAuthStore((s) => s.reset);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const needsOnboarding = useAuthStore((s) => s.needsOnboarding);
+  const setFeatures = useAuthStore((s) => s.setFeatures);
 
   // Restore the saved portal session and load the member dashboard
   useEffect(() => {
     setSessionExpiredHandler(() => reset());
+    // Tenant feature flags (§4.1); failures just leave every feature on
+    getMobileConfig().then((c) => setFeatures(c.features || {})).catch(() => {});
     (async () => {
       const hasToken = await session.load();
       if (!hasToken) {
@@ -46,13 +51,13 @@ export default function App() {
 
   // Push token + tap handling once signed in
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || needsOnboarding) return;
     registerForPush();
     const sub = addNotificationTapListener((data) => {
       if (navigationRef.isReady()) navigationRef.navigate('Main', { screen: data.screen === 'Claims' ? 'Claims' : 'Home' });
     });
     return () => sub.remove();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, needsOnboarding]);
 
   return (
     <SafeAreaProvider>

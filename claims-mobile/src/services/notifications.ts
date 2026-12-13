@@ -1,15 +1,14 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { registerDevice, unregisterDevice } from './auth';
 
 // Claim status notifications.
 //
-// 1. Push: the device registers an Expo push token. The portal does not yet
-//    expose an endpoint to store it, so the token is kept locally and shown in
-//    Profile → Notifications for the backend team; `getPushToken()` returns it
-//    for when that endpoint exists.
+// 1. Push: the native FCM/APNs device token is registered with Smart CRM
+//    (POST /api/v2/mobile/device/register/) so the portal can push claim updates;
+//    it is unregistered on logout.
 // 2. Local: every time claims are refreshed, statuses are compared with the last
 //    seen set and a local notification is posted for each change, so users are
 //    told about progress even before server-side push is live.
@@ -45,13 +44,29 @@ export const registerForPush = async (): Promise<string | null> => {
     let status = existing;
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') return null;
-    const projectId = (Constants.expoConfig?.extra as any)?.eas?.projectId;
-    const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+    // Native token: FCM on Android (needs google-services.json), APNs on iOS
+    const token = (await Notifications.getDevicePushTokenAsync()).data as string;
+    if (!token) return null;
+    const deviceId = Device.osBuildId || Device.modelName || undefined;
+    await registerDevice(token, Platform.OS === 'ios' ? 'ios' : 'android', deviceId);
     await AsyncStorage.setItem(TOKEN_KEY, token);
     return token;
   } catch {
+    // FCM not configured for this build, or the server rejected it: alerts
+    // still work locally (see notifyStatusChanges)
     return null;
   }
+};
+
+export const unregisterPush = async () => {
+  const token = await AsyncStorage.getItem(TOKEN_KEY);
+  if (!token) return;
+  try {
+    await unregisterDevice(token);
+  } catch {
+    // best effort
+  }
+  await AsyncStorage.removeItem(TOKEN_KEY);
 };
 
 export const getPushToken = () => AsyncStorage.getItem(TOKEN_KEY);

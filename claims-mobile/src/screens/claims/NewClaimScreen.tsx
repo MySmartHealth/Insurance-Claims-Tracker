@@ -1,22 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { searchHospitals, submitClaimIntimation, relationLabel, isOpdPolicy, policyKindLabel } from '../../services/member';
+import { searchHospitals, relationLabel, isOpdPolicy, policyKindLabel } from '../../services/member';
+import { intimateTpaClaim, COVER_CODES } from '../../services/tpaClaims';
 import { apiErrorMessage } from '../../services/api';
-import { ApiHospital, DashboardPolicy } from '../../types/api';
+import { ApiHospital, Beneficiary, DashboardPolicy } from '../../types/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { formatINR, formatDateShort, titleCase, todayISO } from '../../utils/format';
 
-const STEPS = ['Policy', 'Details', 'Review'];
-type Mode = 'Cashless' | 'Reimbursement';
-
+const STEPS = ['Patient', 'Details', 'Review'];
+type Mode = 'cashless' | 'reimbursement';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ROOMS = ['General Ward', 'Semi-Private Room', 'Private Room', 'ICU'];
 
+// TPA claim intimation — step 1 of the canonical flow (§6.4 B). Registers the
+// claim with the insurer/TPA and returns the CCN + record_id used by later steps.
 export default function NewClaimScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -29,74 +33,91 @@ export default function NewClaimScreen() {
   const policy: DashboardPolicy | undefined = policies.find((p) => p.policy.policyNumber === policyNo) ?? policies[0];
   const members = policy?.beneficiaries ?? [];
   const [memberId, setMemberId] = useState<number | undefined>();
-  const member = members.find((m) => m.id === memberId) ?? members[0];
+  const member: Beneficiary | undefined = members.find((m) => m.id === memberId) ?? members[0];
 
   const opd = policy ? isOpdPolicy(policy.policy.productName) : false;
-  const [mode, setMode] = useState<Mode>('Cashless');
-  const [hospital, setHospital] = useState('');
-  const [hospitalId, setHospitalId] = useState('');
+  const [mode, setMode] = useState<Mode>('cashless');
+  const [cover, setCover] = useState('IPTT');
+  const [hospital, setHospital] = useState<ApiHospital | null>(null);
+  const [hospitalQuery, setHospitalQuery] = useState('');
   const [suggestions, setSuggestions] = useState<ApiHospital[]>([]);
-  const [illness, setIllness] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
   const [doa, setDoa] = useState(todayISO());
+  const [toa, setToa] = useState('10:00');
   const [dod, setDod] = useState('');
+  const [tod, setTod] = useState('');
   const [amount, setAmount] = useState('');
-  const [remarks, setRemarks] = useState('');
+  const [doctor, setDoctor] = useState('');
+  const [room, setRoom] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (opd) setMode('Reimbursement');
+    if (opd) {
+      setMode('reimbursement');
+      setCover('OPTT');
+    }
   }, [opd]);
 
-  // Suggest network hospitals while typing (only when the text isn't a picked hospital)
   useEffect(() => {
-    if (hospitalId || hospital.trim().length < 3) {
+    if (hospital || hospitalQuery.trim().length < 3) {
       setSuggestions([]);
       return;
     }
     const t = setTimeout(() => {
-      searchHospitals({ search: hospital.trim() })
-        .then((d) => setSuggestions(d.results.slice(0, 5)))
+      searchHospitals({ search: hospitalQuery.trim() })
+        .then((d) => setSuggestions(d.results.slice(0, 6)))
         .catch(() => setSuggestions([]));
     }, 400);
     return () => clearTimeout(t);
-  }, [hospital, hospitalId]);
+  }, [hospitalQuery, hospital]);
 
   const detailsValid =
-    hospital.trim().length > 2 &&
-    illness.trim().length > 2 &&
+    !!hospital &&
+    diagnosis.trim().length > 2 &&
     DATE_RE.test(doa) &&
+    (!toa || TIME_RE.test(toa)) &&
     (!dod || (DATE_RE.test(dod) && dod >= doa)) &&
-    (!amount || !isNaN(parseFloat(amount)));
+    (!tod || TIME_RE.test(tod)) &&
+    parseFloat(amount) > 0;
 
-  const canProceed = step === 0 ? !!policy && !!member : step === 1 ? detailsValid : true;
+  const canProceed = step === 0 ? !!policy && !!member && !!policy.policy.providerCode : step === 1 ? detailsValid : true;
 
-  const handleSubmit = async () => {
-    if (!policy || !member) return;
+  const submit = async () => {
+    if (!policy || !member || !hospital) return;
     setSubmitting(true);
     try {
-      const res = await submitClaimIntimation({
-        DOA: doa,
-        DOD: dod || null,
-        HospitalName: hospital.trim(),
-        HospitalId: hospitalId,
-        ClaimAmount: amount ? parseFloat(amount) : null,
-        Illness: illness.trim(),
-        Remarks: [remarks.trim(), `Policy ${policy.policy.policyNumber} (${policy.policy.productName})`, `Member ${member.InsuredName} (${relationLabel(member.RELATIONTXT)}) UHID ${member.UHID}`]
-          .filter(Boolean)
-          .join(' | '),
-        ClaimSubType: mode,
-        PolicyNumber: policy.policy.policyNumber,
-        CardNo: member.CardNo,
-        InsuredName: member.InsuredName,
+      const m = member as any;
+      const res = await intimateTpaClaim({
+        provider_code: policy.policy.providerCode,
+        policy_number: policy.policy.policyNumber,
+        member_id: m.MemberID || m.Member_ID || member.CardNo || member.UHID,
+        family_id: member.FamilyMemberID || m.PT_Code || member.CardNo,
+        hospital_id: hospital.id,
+        hospital_name: titleCase(hospital.HospitalName),
+        patient_name: member.InsuredName,
+        date_of_admission: doa,
+        date_of_discharge: dod || undefined,
+        time_of_admission: toa || undefined,
+        time_of_discharge: tod || undefined,
+        claim_type: mode,
+        claim_amount: String(parseFloat(amount)),
+        diagnosis: diagnosis.trim(),
+        cover_code: cover,
+        cover_name: COVER_CODES.find((c) => c.code === cover)?.name,
+        doctor_name: doctor.trim() || undefined,
+        room_type: room || undefined,
       });
-      const ref = res?.id ? `INT-${res.id}` : 'received';
+      if (!res?.success || !res.tpa_claim_number) {
+        Alert.alert('Not confirmed by the insurer', res?.error || "The insurer didn't confirm this intimation. Please try again or call the helpline.");
+        return;
+      }
       Alert.alert(
-        'Claim intimated',
-        `Reference: ${ref}\n\nYour ${mode.toLowerCase()} intimation has been sent to the TPA. ${mode === 'Cashless' ? 'Show your e-card at the hospital insurance desk; the TPA will respond on pre-authorisation.' : 'Keep all original bills, prescriptions and reports for submission.'}`,
-        [{ text: 'View Claims', onPress: () => navigation.navigate('Main', { screen: 'Claims' }) }]
+        'Claim registered with the TPA',
+        `Claim number (CCN): ${res.tpa_claim_number}\n\n${mode === 'cashless' ? 'Show your e-card at the hospital insurance desk; the TPA will respond on pre-authorisation.' : 'Next, add your bank details and upload the bills and documents.'}`,
+        [{ text: mode === 'cashless' ? 'View claim' : 'Continue', onPress: () => navigation.replace('TpaClaim', { recordId: res.record_id }) }]
       );
     } catch (error) {
-      Alert.alert('Could not send intimation', apiErrorMessage(error));
+      Alert.alert('Could not register claim', apiErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -115,7 +136,7 @@ export default function NewClaimScreen() {
           <React.Fragment key={s}>
             <View style={styles.stepItem}>
               <View style={[styles.stepCircle, i < step && styles.stepCircleDone, i === step && styles.stepCircleActive]}>
-                <Text style={[styles.stepNum, (i <= step) && styles.stepNumActive]}>{i < step ? '✓' : i + 1}</Text>
+                <Text style={[styles.stepNum, i <= step && styles.stepNumActive]}>{i < step ? '✓' : i + 1}</Text>
               </View>
               <Text style={[styles.stepLabel, i === step && styles.stepLabelActive]}>{s}</Text>
             </View>
@@ -127,8 +148,8 @@ export default function NewClaimScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {step === 0 && (
           <View>
-            <Text style={styles.stepTitle}>Who is this claim for?</Text>
-            <Text style={styles.stepSubtitle}>Choose the policy and the member who was treated.</Text>
+            <Text style={styles.stepTitle}>Who was treated?</Text>
+            <Text style={styles.stepSubtitle}>Choose the policy and the patient. The claim is registered directly with the insurer's TPA.</Text>
             {!policies.length && <Text style={styles.warn}>No health policy to claim on. Contact your HR or broker.</Text>}
 
             <Text style={styles.fieldLabel}>POLICY</Text>
@@ -144,8 +165,9 @@ export default function NewClaimScreen() {
                 </TouchableOpacity>
               );
             })}
+            {policy && !policy.policy.providerCode && <Text style={styles.warn}>This policy isn't connected to an insurer for online claims yet. Contact your broker.</Text>}
 
-            <Text style={[styles.fieldLabel, { marginTop: Spacing.base }]}>MEMBER</Text>
+            <Text style={[styles.fieldLabel, { marginTop: Spacing.base }]}>PATIENT</Text>
             <View style={styles.chipRow}>
               {members.map((m) => {
                 const active = m.id === member?.id;
@@ -161,70 +183,106 @@ export default function NewClaimScreen() {
 
         {step === 1 && (
           <View>
-            <Text style={styles.stepTitle}>Claim Details</Text>
+            <Text style={styles.stepTitle}>Treatment details</Text>
             <Text style={styles.stepSubtitle}>{opd ? 'OPD claims are reimbursed: you pay first, then claim the bills.' : 'Tell the TPA about the hospitalisation.'}</Text>
 
-            <Text style={styles.fieldLabel}>CLAIM MODE</Text>
+            <Text style={styles.fieldLabel}>CLAIM TYPE</Text>
             <View style={styles.segment}>
-              {(['Cashless', 'Reimbursement'] as Mode[]).map((m) => {
-                const disabled = opd && m === 'Cashless';
+              {(['cashless', 'reimbursement'] as Mode[]).map((m) => {
+                const disabled = opd && m === 'cashless';
                 return (
                   <TouchableOpacity key={m} style={[styles.segmentBtn, mode === m && styles.segmentActive, disabled && { opacity: 0.4 }]} onPress={() => !disabled && setMode(m)}>
-                    <Text style={[styles.segmentText, mode === m && styles.segmentTextActive]}>{m}</Text>
+                    <Text style={[styles.segmentText, mode === m && styles.segmentTextActive]}>{m === 'cashless' ? 'Cashless' : 'Reimbursement'}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
-            <Text style={styles.modeHint}>{mode === 'Cashless' ? 'Pre-authorisation request to the TPA for a network hospital.' : 'You paid the bills and want to claim them back.'}</Text>
+            <Text style={styles.modeHint}>{mode === 'cashless' ? 'Pre-authorisation at a network hospital: the insurer pays the hospital.' : 'You paid the hospital and claim the amount back.'}</Text>
 
-            <Input
-              label="Hospital or clinic"
-              value={hospital}
-              onChangeText={(t) => { setHospital(t); setHospitalId(''); }}
-              placeholder="Start typing to search the network"
-              hint={hospitalId ? 'Network hospital selected' : mode === 'Cashless' ? 'Pick a network hospital for cashless treatment' : undefined}
-            />
-            {suggestions.length > 0 && (
-              <View style={styles.suggestBox}>
-                {suggestions.map((h) => (
-                  <TouchableOpacity key={h.id} style={styles.suggestRow} onPress={() => { setHospital(titleCase(h.HospitalName)); setHospitalId(h.id); setSuggestions([]); }}>
-                    <Icon name="hospital" size={16} color={Colors.accent} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.suggestName}>{titleCase(h.HospitalName)}</Text>
-                      <Text style={styles.suggestMeta}>{h.City}{h.Pincode ? ` · ${h.Pincode}` : ''}</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
+            <Text style={styles.fieldLabel}>COVER</Text>
+            <View style={styles.chipRow}>
+              {COVER_CODES.map((c) => (
+                <TouchableOpacity key={c.code} style={[styles.chip, cover === c.code && styles.chipActiveRose]} onPress={() => setCover(c.code)}>
+                  <Text style={[styles.chipText, cover === c.code && styles.chipTextActive]}>{c.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {hospital ? (
+              <View style={styles.pickedHospital}>
+                <Icon name="hospital" size={18} color={Colors.sapphire} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pickedName}>{titleCase(hospital.HospitalName)}</Text>
+                  <Text style={styles.pickedMeta}>{hospital.City}{hospital.Pincode ? ` · ${hospital.Pincode}` : ''} · ID {hospital.id}</Text>
+                </View>
+                <TouchableOpacity onPress={() => { setHospital(null); setHospitalQuery(''); }}><Text style={styles.link}>Change</Text></TouchableOpacity>
               </View>
+            ) : (
+              <>
+                <Input label="Hospital" value={hospitalQuery} onChangeText={setHospitalQuery} placeholder="Search the insurer's hospital network" hint="Pick the hospital from the list" />
+                {suggestions.length > 0 && (
+                  <View style={styles.suggestBox}>
+                    {suggestions.map((h) => (
+                      <TouchableOpacity key={h.id} style={styles.suggestRow} onPress={() => { setHospital(h); setSuggestions([]); }}>
+                        <Icon name="hospital" size={16} color={Colors.accent} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.suggestName}>{titleCase(h.HospitalName)}</Text>
+                          <Text style={styles.suggestMeta}>{h.City}{h.Pincode ? ` · ${h.Pincode}` : ''}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </>
             )}
 
-            <Input label={opd ? 'Illness / treatment' : 'Illness / diagnosis'} value={illness} onChangeText={setIllness} placeholder={opd ? 'e.g. Fever consultation and blood tests' : 'e.g. Dengue fever with hospitalisation'} />
-            <Input label={opd ? 'Date of treatment' : 'Date of admission'} value={doa} onChangeText={setDoa} placeholder="YYYY-MM-DD" hint="Format: YYYY-MM-DD" />
-            {!opd && <Input label="Date of discharge (optional)" value={dod} onChangeText={setDod} placeholder="YYYY-MM-DD" hint="Leave blank if still admitted" />}
-            <Input label="Estimated amount (₹)" value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={opd ? 'e.g. 3500' : 'e.g. 85000'} />
-            <Text style={styles.fieldLabel}>REMARKS (OPTIONAL)</Text>
-            <TextInput style={styles.textArea} value={remarks} onChangeText={setRemarks} multiline numberOfLines={4} textAlignVertical="top" placeholder="Doctor's name, room category, anything the TPA should know" placeholderTextColor={Colors.textTertiary} />
+            <Input label={opd ? 'Illness / treatment' : 'Diagnosis'} value={diagnosis} onChangeText={setDiagnosis} placeholder={opd ? 'e.g. Fever consultation and blood tests' : 'e.g. Appendicitis'} />
+            <View style={styles.row2}>
+              <View style={{ flex: 1.4 }}><Input label={opd ? 'Treatment date' : 'Admission date'} value={doa} onChangeText={setDoa} placeholder="YYYY-MM-DD" /></View>
+              <View style={{ flex: 1 }}><Input label="Time" value={toa} onChangeText={setToa} placeholder="HH:MM" /></View>
+            </View>
+            {!opd && (
+              <View style={styles.row2}>
+                <View style={{ flex: 1.4 }}><Input label="Discharge date" value={dod} onChangeText={setDod} placeholder="YYYY-MM-DD" hint="Blank if still admitted" /></View>
+                <View style={{ flex: 1 }}><Input label="Time" value={tod} onChangeText={setTod} placeholder="HH:MM" /></View>
+              </View>
+            )}
+            <Input label="Claim amount (₹)" value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={opd ? 'e.g. 3500' : 'e.g. 50000'} />
+            <Input label="Treating doctor (optional)" value={doctor} onChangeText={setDoctor} placeholder="e.g. Dr. Sharma" />
+            {!opd && (
+              <>
+                <Text style={styles.fieldLabel}>ROOM TYPE (OPTIONAL)</Text>
+                <View style={styles.chipRow}>
+                  {ROOMS.map((r) => (
+                    <TouchableOpacity key={r} style={[styles.chip, room === r && styles.chipActive]} onPress={() => setRoom(room === r ? '' : r)}>
+                      <Text style={[styles.chipText, room === r && styles.chipTextActive]}>{r}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
           </View>
         )}
 
-        {step === 2 && policy && member && (
+        {step === 2 && policy && member && hospital && (
           <View>
-            <Text style={styles.stepTitle}>Review & Submit</Text>
-            <Text style={styles.stepSubtitle}>Confirm the details before sending to the TPA.</Text>
+            <Text style={styles.stepTitle}>Review & submit</Text>
+            <Text style={styles.stepSubtitle}>This registers the claim with {policy.policy.payer}.</Text>
             <View style={styles.reviewCard}>
               <Row label="Policy" value={`${policy.policy.productName} · ${policy.policy.policyNumber}`} />
-              <Row label="Member" value={`${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})`} />
-              <Row label="Mode" value={mode} />
-              <Row label="Hospital" value={hospital} />
-              <Row label="Illness" value={illness} />
-              <Row label={opd ? 'Treatment date' : 'Admission'} value={formatDateShort(doa)} />
-              {!!dod && <Row label="Discharge" value={formatDateShort(dod)} />}
-              <Row label="Est. amount" value={amount ? formatINR(parseFloat(amount)) : 'Not specified'} />
-              {!!remarks && <Row label="Remarks" value={remarks} />}
+              <Row label="Patient" value={`${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})`} />
+              <Row label="Type" value={`${mode === 'cashless' ? 'Cashless' : 'Reimbursement'} · ${COVER_CODES.find((c) => c.code === cover)?.name}`} />
+              <Row label="Hospital" value={titleCase(hospital.HospitalName)} />
+              <Row label="Diagnosis" value={diagnosis} />
+              <Row label={opd ? 'Treatment' : 'Admission'} value={`${formatDateShort(doa)}${toa ? ` ${toa}` : ''}`} />
+              {!!dod && <Row label="Discharge" value={`${formatDateShort(dod)}${tod ? ` ${tod}` : ''}`} />}
+              <Row label="Amount" value={formatINR(parseFloat(amount))} />
+              {!!doctor && <Row label="Doctor" value={doctor} />}
+              {!!room && <Row label="Room" value={room} />}
             </View>
             <View style={styles.disclaimer}>
               <View style={styles.disclaimerDot} />
-              <Text style={styles.disclaimerText}>By submitting, you confirm the information is accurate. Supporting bills and reports are submitted to the TPA after treatment.</Text>
+              <Text style={styles.disclaimerText}>By submitting, you confirm the information is accurate. {mode === 'reimbursement' ? 'You will add bank details and upload documents next.' : 'Keep your e-card and photo ID ready at the hospital.'}</Text>
             </View>
           </View>
         )}
@@ -235,7 +293,7 @@ export default function NewClaimScreen() {
         {step < STEPS.length - 1 ? (
           <Button label="Continue →" onPress={() => setStep((s) => s + 1)} disabled={!canProceed} style={styles.footerNext} />
         ) : (
-          <Button label="Submit Intimation" onPress={handleSubmit} loading={submitting} style={styles.footerNext} />
+          <Button label="Submit to TPA" onPress={submit} loading={submitting} style={styles.footerNext} />
         )}
       </View>
     </SafeAreaView>
@@ -271,7 +329,7 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.lg, paddingBottom: 40 },
   stepTitle: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   stepSubtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg, lineHeight: 20 },
-  warn: { color: Colors.error, marginBottom: Spacing.base },
+  warn: { color: Colors.error, marginBottom: Spacing.base, fontSize: Typography.sm },
   fieldLabel: { fontSize: Typography.xs, fontWeight: '600', color: Colors.textSecondary, marginBottom: Spacing.sm, textTransform: 'uppercase', letterSpacing: 0.6 },
   optionCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginBottom: Spacing.sm, borderWidth: 1.5, borderColor: Colors.divider, ...Shadow.xs },
   optionCardActive: { borderColor: Colors.primary },
@@ -280,9 +338,10 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
   radioActive: { borderColor: Colors.primary },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.primary },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.base, paddingVertical: 10, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.base },
+  chip: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border },
   chipActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
+  chipActiveRose: { backgroundColor: Colors.rose, borderColor: Colors.rose },
   chipText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
   chipTextActive: { color: Colors.white },
   segment: { flexDirection: 'row', backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 4 },
@@ -291,11 +350,15 @@ const styles = StyleSheet.create({
   segmentText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textSecondary },
   segmentTextActive: { color: Colors.textPrimary },
   modeHint: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: Spacing.sm, marginBottom: Spacing.base },
+  pickedHospital: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: '#EAF2FC', borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.base },
+  pickedName: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary },
+  pickedMeta: { fontSize: Typography.xs, color: Colors.textSecondary },
+  link: { color: Colors.accent, fontWeight: '700', fontSize: Typography.sm },
   suggestBox: { backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, marginTop: -Spacing.sm, marginBottom: Spacing.base, overflow: 'hidden' },
   suggestRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   suggestName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textPrimary },
   suggestMeta: { fontSize: Typography.xs, color: Colors.textTertiary },
-  textArea: { backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1.5, borderColor: Colors.border, padding: Spacing.md, minHeight: 100, fontSize: Typography.base, color: Colors.textPrimary },
+  row2: { flexDirection: 'row', gap: Spacing.sm },
   reviewCard: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider },
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.base, paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   reviewLabel: { fontSize: Typography.sm, color: Colors.textSecondary },

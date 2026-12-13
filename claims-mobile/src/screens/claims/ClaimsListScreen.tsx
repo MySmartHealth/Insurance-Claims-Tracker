@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Text, TouchableOpacity, RefreshControl } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { getClaims, getClaimIntimations } from '../../services/member';
+import { listTpaClaims, stepLabel, TpaClaim } from '../../services/tpaClaims';
 import { apiErrorMessage } from '../../services/api';
 import { notifyStatusChanges } from '../../services/notifications';
 import { ApiClaim, ClaimIntimation } from '../../types/api';
@@ -21,10 +22,22 @@ const pick = (obj: any, keys: string[], fallback = '') => {
   return fallback;
 };
 
+export const tpaToRow = (c: TpaClaim): ClaimRow => ({
+  key: `tpa-${c.id}`,
+  reference: c.tpa_claim_number || `Record ${c.id}`,
+  mode: /reimb/i.test(String(c.claim_type)) ? 'Reimbursement' : 'Cashless',
+  status: c.status || stepLabel(c.current_step),
+  title: titleCase(c.patient_name || 'Claim'),
+  subtitle: [titleCase(c.hospital_name || ''), c.date_of_admission].filter(Boolean).join(' · '),
+  amount: formatINR(c.claim_amount ?? 0),
+  raw: c,
+  kind: 'tpa',
+});
+
 export const intimationToRow = (c: ClaimIntimation, i: number): ClaimRow => ({
   key: `int-${c.id ?? i}`,
   reference: c.id ? `INT-${c.id}` : `Intimation ${i + 1}`,
-  mode: pick(c, ['ClaimSubType', 'claim_type'], 'Intimation'),
+  mode: 'Broker notification',
   status: pick(c, ['status', 'Status'], 'Intimated'),
   title: titleCase(pick(c, ['InsuredName', 'insured_name', 'member_name'], 'Claim intimation')),
   subtitle: [pick(c, ['HospitalName']), pick(c, ['Illness'])].filter(Boolean).join(' · '),
@@ -55,11 +68,13 @@ export default function ClaimsListScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [intimations, claims] = await Promise.all([
-        getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
+      const [tpa, claims, intimations] = await Promise.all([
+        listTpaClaims().catch(() => ({ results: [] as TpaClaim[] })),
         getClaims().catch(() => ({ results: [] as ApiClaim[] })),
+        getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
       ]);
-      const next = [...intimations.results.map(intimationToRow).reverse(), ...claims.results.map(claimToRow)];
+      // TPA claims (canonical) first, then insurer history, then legacy broker notifications
+      const next = [...tpa.results.map(tpaToRow), ...claims.results.map(claimToRow), ...intimations.results.map(intimationToRow).reverse()];
       setRows(next);
       // Local notification for any status that changed since the user last looked
       notifyStatusChanges(next.map((r) => ({ key: r.key, reference: r.reference, status: r.status, title: r.title }))).catch(() => {});
@@ -94,7 +109,7 @@ export default function ClaimsListScreen() {
       <FlatList
         data={rows}
         keyExtractor={(r) => r.key}
-        renderItem={({ item }) => <ClaimCard row={item} onPress={() => navigation.navigate('ClaimDetail', { claim: item.raw, kind: item.kind })} />}
+        renderItem={({ item }) => <ClaimCard row={item} onPress={() => (item.kind === 'tpa' ? navigation.navigate('TpaClaim', { recordId: item.raw.id }) : navigation.navigate('ClaimDetail', { claim: item.raw, kind: item.kind }))} />}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.primary} />}

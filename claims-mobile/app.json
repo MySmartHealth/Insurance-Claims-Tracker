@@ -32,7 +32,8 @@
           "color": "#5547B8"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": false,
@@ -49,7 +50,9 @@
       },
       "package": "com.way2wealth.w2whealth",
       "permissions": [
-        "android.permission.CAMERA",
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ]

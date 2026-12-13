@@ -1,9 +1,9 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { getDashboard, relationLabel, policyKindLabel } from '../../services/member';
+import { getDashboard, relationLabel, policyKindLabel, getEnrollmentStatus } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon, { IconName } from '../../components/Icon';
@@ -26,6 +26,13 @@ export default function DashboardScreen() {
   const setDashboard = useAuthStore((s) => s.setDashboard);
   const setDashboardError = useAuthStore((s) => s.setDashboardError);
   const [refreshing, setRefreshing] = useState(false);
+  const [enrolOpen, setEnrolOpen] = useState<{ end_date?: string } | null>(null);
+  const features = useAuthStore((s) => s.features);
+
+  useEffect(() => {
+    if (features.enrollment === false) return;
+    getEnrollmentStatus().then((st) => setEnrolOpen(st.is_open ? st : null)).catch(() => {});
+  }, [features.enrollment]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -56,11 +63,12 @@ export default function DashboardScreen() {
   ];
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
-    { icon: 'users', tone: 'indigo', title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') },
+    ...(features.enrollment === false ? [] : [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') }]),
     { icon: 'download', tone: 'rose', title: 'Submit claim documents', subtitle: 'Bills, discharge summary, prescriptions', onPress: () => navigation.navigate('ClaimDocuments') },
     { icon: 'shield', tone: 'violet', title: 'Policy Coverage & Sub-limits', subtitle: 'Sum insured, members, documents & terms', onPress: () => navigation.navigate('Policy') },
     { icon: 'pulse', tone: 'teal', title: 'Wellness & OPD benefits', subtitle: 'Doctor consults, lab tests, pharmacy', onPress: openWellnessApp },
     { icon: 'users', tone: 'sapphire', title: 'Communication & Escalation', subtitle: 'Your broker and TPA contacts', onPress: () => navigation.navigate('Escalation') },
+    { icon: 'file', tone: 'gold', title: 'Downloads & forms', subtitle: 'Policy guides and reimbursement forms', onPress: () => navigation.navigate('Downloads') },
     { icon: 'search', tone: 'gold', title: 'Help & FAQ', subtitle: 'Quick answers and the Care Concierge', onPress: () => navigation.navigate('Help') },
   ];
 
@@ -147,6 +155,17 @@ export default function DashboardScreen() {
               );
             })}
           </ScrollView>
+        )}
+
+        {enrolOpen && (
+          <TouchableOpacity style={styles.enrolBanner} onPress={() => navigation.navigate('Enrollment')} activeOpacity={0.9}>
+            <IconBadge icon="users" tone="gold" size={42} iconSize={20} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.enrolTitle}>Open enrolment is live</Text>
+              <Text style={styles.enrolSub}>{enrolOpen.end_date ? `Complete by ${formatDateShort(enrolOpen.end_date)}: ` : ''}confirm family and choose add-ons</Text>
+            </View>
+            <Icon name="chevron-right" size={20} color={Colors.white} />
+          </TouchableOpacity>
         )}
 
         {/* ── Quick services ── */}
@@ -253,6 +272,9 @@ const styles = StyleSheet.create({
   otherName: { fontSize: Typography.sm, fontWeight: '700', color: Colors.white, marginTop: 4 },
   otherSum: { fontSize: Typography.lg, fontWeight: '800', color: Colors.white, marginTop: Spacing.sm },
   otherMeta: { fontSize: Typography.xs, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  enrolBanner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginHorizontal: Spacing.lg, marginTop: Spacing.base, padding: Spacing.base, borderRadius: Radius.lg, backgroundColor: Colors.rose, ...Shadow.md },
+  enrolTitle: { color: Colors.white, fontSize: Typography.base, fontWeight: '800' },
+  enrolSub: { color: 'rgba(255,255,255,0.9)', fontSize: Typography.xs, marginTop: 2 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, marginTop: Spacing.xl, marginBottom: Spacing.md },
   sectionTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, letterSpacing: 1.2 },
   sectionMeta: { fontSize: Typography.xs, color: Colors.rose, fontWeight: '700', backgroundColor: Colors.softRose, paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full, overflow: 'hidden' },

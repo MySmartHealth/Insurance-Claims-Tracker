@@ -9,6 +9,7 @@ import { FAQ } from '../../data/faq';
 import { askConcierge } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { BRAND } from '../../config/brand';
+import { useAuthStore } from '../../store/useAuthStore';
 
 interface Msg {
   id: string;
@@ -25,6 +26,7 @@ export default function HelpScreen() {
   const [sending, setSending] = useState(false);
   const conversationId = useRef<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const aiChat = useAuthStore((s) => s.features.ai_chat) !== false;
 
   const results = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -75,9 +77,10 @@ export default function HelpScreen() {
             );
           })}
           {!results.length && (
-            <Text style={styles.none}>No matching questions. Try a different search, or ask the concierge below.</Text>
+            <Text style={styles.none}>No matching questions. Try a different search{aiChat ? ', or ask the concierge below' : ''}.</Text>
           )}
 
+          {aiChat && (
           <View style={styles.conciergeHead}>
             <View style={styles.conciergeIcon}><Icon name="pulse" size={18} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
@@ -85,7 +88,8 @@ export default function HelpScreen() {
               <Text style={styles.conciergeSub}>Ask about your cover, a claim or a benefit in your own words.</Text>
             </View>
           </View>
-          {!messages.length && (
+          )}
+          {aiChat && !messages.length && (
             <View style={styles.suggestions}>
               {['How much cover do I have left?', 'Is my parent covered?', 'What documents do I need for reimbursement?'].map((s) => (
                 <TouchableOpacity key={s} style={styles.suggestion} onPress={() => send(s)}>
@@ -108,12 +112,14 @@ export default function HelpScreen() {
           </View>
         </ScrollView>
 
+        {aiChat && (
         <View style={styles.composer}>
           <TextInput style={styles.composerInput} placeholder="Type your question..." placeholderTextColor={Colors.textTertiary} value={draft} onChangeText={setDraft} onSubmitEditing={() => send()} returnKeyType="send" />
           <TouchableOpacity style={[styles.sendBtn, (!draft.trim() || sending) && { opacity: 0.5 }]} onPress={() => send()} disabled={!draft.trim() || sending}>
             <Text style={styles.sendText}>↑</Text>
           </TouchableOpacity>
         </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

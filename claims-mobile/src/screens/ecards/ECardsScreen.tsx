@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { downloadEcard, relationLabel, policyKindLabel } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
@@ -12,7 +10,8 @@ import Icon from '../../components/Icon';
 import Button from '../../components/Button';
 import ScreenHero from '../../components/ScreenHero';
 import { CardPattern } from '../../components/Spots';
-import { formatDateShort, titleCase, toBase64 } from '../../utils/format';
+import { formatDateShort, titleCase } from '../../utils/format';
+import { shareFile } from '../../utils/files';
 
 export default function ECardsScreen() {
   const dashboard = useAuthStore((s) => s.dashboard);
@@ -55,13 +54,9 @@ export default function ECardsScreen() {
   const downloadPdf = async () => {
     setDownloading(true);
     try {
-      const { bytes, contentType } = await downloadEcard(policy.policy.policyNumber, member.CardNo || policy.policy.policyNumber);
-      if (!/pdf|octet-stream|image/i.test(contentType)) throw new Error('The insurer did not return an e-card file.');
-      const ext = /image\/(png|jpe?g)/i.test(contentType) ? (contentType.includes('png') ? 'png' : 'jpg') : 'pdf';
-      const path = `${FileSystem.cacheDirectory}ecard-${member.UHID || member.id}.${ext}`;
-      await FileSystem.writeAsStringAsync(path, toBase64(bytes), { encoding: FileSystem.EncodingType.Base64 });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: contentType, dialogTitle: 'Save or share your e-card' });
-      else Alert.alert('Saved', `E-card saved to ${path}`);
+      const m = member as any;
+      const file = await downloadEcard(policy.policy.policyNumber, m.MemberID || member.UHID || member.CardNo, member.CardNo || policy.policy.policyNumber);
+      await shareFile(file, `ecard-${member.UHID || member.id}`);
     } catch (error: any) {
       Alert.alert(
         'E-card PDF unavailable',

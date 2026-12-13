@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
-import { getProfile, updateProfile, logout, relationLabel } from '../../services/member';
+import { getProfile, updateProfile, relationLabel } from '../../services/member';
+import { logoutSession } from '../../services/auth';
+import { unregisterPush } from '../../services/notifications';
 import { apiErrorMessage } from '../../services/api';
 import { MemberProfile } from '../../types/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
@@ -52,7 +54,7 @@ export default function ProfileScreen() {
   const handleLogout = () =>
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: async () => { await logout(); reset(); } },
+      { text: 'Sign Out', style: 'destructive', onPress: async () => { await unregisterPush(); await logoutSession(); reset(); } },
     ]);
 
   const name = profile?.Name || dashboard?.member.name || '';
@@ -157,9 +159,8 @@ export default function ProfileScreen() {
               </TouchableOpacity>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Claim status alerts</Text>
-                <Text style={styles.infoValue}>{pushToken ? 'Push enabled' : 'On this device'}</Text>
+                <Text style={styles.infoValue}>{pushToken ? 'Push enabled' : 'In-app alerts'}</Text>
               </View>
-              {!!pushToken && <Text style={styles.hint} selectable>Device token: {pushToken}</Text>}
             </View>
           </>
         )}

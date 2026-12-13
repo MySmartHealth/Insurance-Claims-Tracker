@@ -106,13 +106,13 @@ export interface EnrollmentValidation {
   family_eligibility?: FamilyEligibility;
   enrollment_closed?: boolean;
   error?: string;
-  // issued only while the window is open; name varies by deployment
-  session_token?: string;
+  // issued only while the window is open (§7)
   enrollment_session_token?: string;
-  token?: string;
+  session_token?: string;
+  already_submitted?: boolean;
 }
 
-export const ENROLLMENT_SESSION_HEADER = 'X-Enrollment-Session';
+export const ENROLLMENT_SESSION_HEADER = 'X-Enrollment-Session-Token'; // §7
 let enrollmentSession: string | null = null;
 
 const sessionHeaders = () => (enrollmentSession ? { [ENROLLMENT_SESSION_HEADER]: enrollmentSession } : {});
@@ -129,7 +129,7 @@ export const validateEnrollment = async (code: string, empId: string, isoDob: st
     emp_id: empId,
     password: dobPassword(isoDob),
   });
-  enrollmentSession = data.session_token || data.enrollment_session_token || data.token || null;
+  enrollmentSession = data.enrollment_session_token || data.session_token || null;
   return data;
 };
 
@@ -164,6 +164,7 @@ export const getEnrollmentDraft = async (code: string, empId: string) =>
 export const saveEnrollmentDraft = async (code: string, empId: string, draft: Partial<EnrollmentSubmission>) =>
   (await api.post('/api/v2/member/enrollment/draft/', withSession({ code, emp_id: empId, ...draft }), { headers: sessionHeaders() })).data;
 
+// 402 = optional premium still pending payment (§7, §9)
 export const submitEnrollment = async (submission: EnrollmentSubmission) =>
   (await api.post('/api/v2/member/enrollment/submit/', withSession(submission), { headers: sessionHeaders() })).data;
 

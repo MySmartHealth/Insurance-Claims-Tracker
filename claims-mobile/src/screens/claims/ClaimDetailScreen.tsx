@@ -55,15 +55,15 @@ export default function ClaimDetailScreen() {
 
         {kind === 'intimation' && (
           <>
-            <TouchableOpacity style={styles.uploadCard} onPress={() => navigation.navigate('ClaimDocuments', { claim })} activeOpacity={0.85}>
-              <View style={styles.uploadIcon}><Icon name="download" size={20} color={Colors.white} /></View>
+            <TouchableOpacity style={styles.uploadCard} onPress={() => navigation.navigate('NewClaim', { policyNumber: claim?.PolicyNumber })} activeOpacity={0.85}>
+              <View style={styles.uploadIcon}><Icon name="plus" size={20} color={Colors.white} /></View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.uploadTitle}>Submit bills & documents</Text>
-                <Text style={styles.uploadSub}>Hospital bill, discharge summary, prescriptions, cancelled cheque</Text>
+                <Text style={styles.uploadTitle}>Register this claim with the TPA</Text>
+                <Text style={styles.uploadSub}>This was a broker notification only. Register it with the insurer to get a claim number and upload documents.</Text>
               </View>
               <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
             </TouchableOpacity>
-            <Text style={styles.note}>Status updates from the TPA appear here once the claim is registered. For urgent help use Communication & Escalation.</Text>
+            <Text style={styles.note}>Broker notifications don't reach the insurer. For urgent help use Communication & Escalation.</Text>
           </>
         )}
       </ScrollView>
