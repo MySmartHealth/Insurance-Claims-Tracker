@@ -44,3 +44,6 @@ yarn-error.*
 .env.local
 
 serviceAccountKey.json
+
+# Local archive copy of the original repo
+Insurance-Claims-Tracker-Main.zip
