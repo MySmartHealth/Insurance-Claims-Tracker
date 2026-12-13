@@ -1,0 +1,47 @@
+# Files EAS Build must not upload. When this file exists EAS uses it instead
+# of .gitignore, so it repeats the .gitignore rules plus local build output.
+
+# dependencies (EAS installs them on the server)
+node_modules/
+
+# Local Android build output: contains absolute paths from the developer's
+# machine (e.g. autolinking.json) that break the cloud Gradle build
+claims-mobile/android/build/
+claims-mobile/android/app/build/
+claims-mobile/android/.gradle/
+claims-mobile/android/.kotlin/
+claims-mobile/android/app/.cxx/
+claims-mobile/android/local.properties
+claims-mobile/android/**/*.hprof
+claims-mobile/android/hs_err_pid*.log
+claims-mobile/android/replay_pid*.log
+
+# Expo / Metro
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+
+# Native signing material
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Debug logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.tsbuildinfo
+
+# Env and secrets
+.env*
+serviceAccountKey.json
+
+# Not part of the app
+claims-backend/
+*.zip
