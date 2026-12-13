@@ -103,7 +103,7 @@ export default function LoginScreen() {
               onChangeText={setUsername}
               autoCapitalize="characters"
               autoCorrect={false}
-              placeholder="e.g. 9876543210 or P7WDMN"
+              placeholder="e.g. 9876543210 or AB12CD"
             />
             <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Enter your password" />
 
