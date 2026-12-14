@@ -179,5 +179,5 @@ export function HeroBlobs({ width = 400, height = 260 }: { width?: number; heigh
 }
 
 const styles = StyleSheet.create({
-  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -27,7 +27,7 @@ export default function HelpScreen() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const conversationId = useRef<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const aiChat = useAuthStore((s) => s.features.ai_chat) !== false;
 
   const results = useMemo(() => {

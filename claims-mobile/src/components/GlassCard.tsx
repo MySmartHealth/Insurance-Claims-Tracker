@@ -50,5 +50,5 @@ export default function GlassCard({ children, tone = 'dark', intensity = 28, rad
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
   sheen: { position: 'absolute', left: 0, right: 0, top: 0, height: '55%' },
-  border: { ...StyleSheet.absoluteFillObject, borderWidth: 1 },
+  border: { ...StyleSheet.absoluteFill, borderWidth: 1 },
 });

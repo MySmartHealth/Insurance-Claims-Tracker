@@ -109,8 +109,8 @@ export default function HospitalsScreen() {
             </View>
           </View>
         )}
-        ListFooterComponent={loading && items.length ? <ActivityIndicator color={Colors.primary} style={{ margin: Spacing.lg }} /> : null}
-        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><EmptyHospitals size={140} /><Text style={styles.emptyText}>No hospitals match these filters.</Text></View> : null}
+        ListFooterComponent={loading && items.length ? <ActivityIndicator color={Colors.primary} style={{ margin: Spacing.lg }} /> : undefined}
+        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><EmptyHospitals size={140} /><Text style={styles.emptyText}>No hospitals match these filters.</Text></View> : undefined}
       />
     </SafeAreaView>
   );

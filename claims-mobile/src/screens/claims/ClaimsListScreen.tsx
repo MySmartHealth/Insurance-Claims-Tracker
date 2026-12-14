@@ -151,7 +151,7 @@ export default function ClaimsListScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Colors.primary} />}
         ListEmptyComponent={
-          loading ? null : (
+          loading ? undefined : (
             <View style={styles.empty}>
               <EmptyClaims size={150} />
               <Text style={styles.emptyTitle}>{error ? 'Could not load claims' : 'No claims found'}</Text>
