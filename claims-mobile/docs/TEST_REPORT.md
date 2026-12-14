@@ -144,6 +144,24 @@ Run on a **release** APK (Gradle `assembleRelease`, x86_64, same code as product
 
 Not changed: the Wellness tab is teal by design (it opens the separate wellness app). Claim documents (TPA upload) has no draft persistence yet. The production AAB is 71.5 MB, mostly debug symbols and four ABIs; Play delivers per-device splits. Minification is off.
 
+## Addendum (15 Dec): Expo SDK 58 / React Native 0.88 upgrade
+
+Expo SDK 55 → 58, React Native 0.83 → 0.88.2, React 19.2 → 19.3; `android/` regenerated from the SDK 58 template, which turns on R8 (code shrinking) for release builds. The APK was built on EAS (preview profile, release, signed); the local Windows build fails because Gesture Handler 3's C++ paths exceed the 260-character limit. Tested on the same emulator, fresh install, VCL demo account. No claims or requests were sent.
+
+| ID | Area | Result | Notes |
+|---|---|---|---|
+| S58-LOGIN | Login, Home | PASS | Same layout as before; sign-in works |
+| S58-PDF | File download (R8 risk) | PASS | Policy copy PDF downloads, saves and opens the share sheet; missing documents and the insurer's e-card outage show the usual messages; text share works |
+| S58-HOSP | Hospitals | PASS | Search "apollo" returns Apollo hospitals |
+| S58-CLAIMS | Claims list and detail | PASS | |
+| S58-PICK | Camera, photo picker, file picker | PASS | Camera permission prompt on first use; all three attach; names `photo-…`, `image-…`, original |
+| S58-DRAFT | Unsent claim after force-stop | PASS | "Finish your reimbursement claim · Test Clinic · 3 documents"; restore and discard work |
+| S58-KB | Keyboard (Help) | PASS | Input sits on top of the keyboard |
+| S58-MISC | Profile, Escalation (dialer), Enrolment, Downloads, Sign out | PASS | |
+| S58-START | Cold start | PASS | Activity start 0.6–1.1 s |
+| S58-STAB | Stability | PASS | No crashes or JS errors in logcat |
+| S58-WELL | Wellness tab | Not testable | The emulator has Chrome disabled, so no web link opens; the app shows its fallback message (same on the old build) |
+
 ## Environment notes
 
 - To avoid low-memory kills on the 2 GB emulator, the Google apps were disabled with `pm disable-user`: Chrome, Maps, Gmail, Photos, YouTube, Messages, Google app, Digital Wellbeing and Docs. This is also how BUG-08 surfaced. Re-enable them with `adb shell pm enable <package>`.
