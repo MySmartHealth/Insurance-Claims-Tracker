@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { openEmail } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -57,7 +58,7 @@ export default function HelpScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScreenHero title="Help & FAQ" subtitle="Quick answers about your e-card, claims, cover and more" spot="search" tone="gold" compact onBack={() => navigation.goBack()} />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAware>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.search}>
             <Icon name="search" size={20} color={Colors.textTertiary} />
@@ -121,7 +122,7 @@ export default function HelpScreen() {
           </TouchableOpacity>
         </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }

@@ -234,7 +234,8 @@ export function TileArt({ kind, size = 64 }: { kind: 'card' | 'hospital' | 'clai
 }
 
 // Subtle geometric pattern for the e-card face
-export function CardPattern({ width = 340, height = 260 }: { width?: number; height?: number }) {
+// Fills its container by default; the slice aspect keeps the shapes anchored bottom-right.
+export function CardPattern({ width = '100%', height = '100%' }: { width?: number | string; height?: number | string }) {
   return (
     <Svg width={width} height={height} viewBox="0 0 340 260" preserveAspectRatio="xMaxYMax slice">
       <Defs>

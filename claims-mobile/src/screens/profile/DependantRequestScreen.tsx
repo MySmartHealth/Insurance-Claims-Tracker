@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'rea
 import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import useConfirmDiscard from '../../hooks/useConfirmDiscard';
 import { submitDependantRequest, LifeEvent } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius } from '../../theme';
@@ -28,6 +29,7 @@ export default function DependantRequestScreen() {
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE'>('FEMALE');
   const [saving, setSaving] = useState(false);
+  const allowLeave = useConfirmDiscard(navigation, !!(name.trim() || dob), 'Discard this request?', "The dependant details you entered haven't been sent.");
 
   const today = todayISO();
   // First problem with the form, shown above the button so a disabled Submit is explained.
@@ -48,6 +50,7 @@ export default function DependantRequestScreen() {
     setSaving(true);
     try {
       await submitDependantRequest({ event_type: event, event_date: eventDate, InsuredName: name.trim().toUpperCase(), RELATIONTXT: relation, DOB: dob, Gender: gender });
+      allowLeave();
       Alert.alert('Sent to HR for approval', `${name.trim()} will appear on your policy once HR and the insurer approve the addition.`, [
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);

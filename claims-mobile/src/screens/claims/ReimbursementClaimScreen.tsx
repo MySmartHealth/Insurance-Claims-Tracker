@@ -11,8 +11,12 @@ import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import { apiErrorMessage } from '../../services/api';
+import { readablePhotoName, permissionDeniedAlert } from '../../utils/files';
 import {
   getReimbursementOptions,
+  REIMBURSEMENT_DRAFT_PATH,
+  REIMBURSEMENT_DRAFT_MAX_AGE_MS,
+  reimbursementDraftOwner,
   submitReimbursementClaim,
   suggestDocType,
   ALLOWED_FILE,
@@ -34,8 +38,8 @@ const sizeText = (bytes: number) => (bytes <= 0 ? '0 KB' : bytes >= MB ? `${(byt
 
 // Opening the camera or file picker can make Android kill the app on low-memory
 // phones. The unsent form is kept in app-private cache and restored on return.
-const DRAFT_PATH = `${FileSystem.cacheDirectory}reimbursement-draft.json`;
-const DRAFT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const DRAFT_PATH = REIMBURSEMENT_DRAFT_PATH;
+const DRAFT_MAX_AGE_MS = REIMBURSEMENT_DRAFT_MAX_AGE_MS;
 type Draft = {
   owner: string;
   savedAt: number;
@@ -84,7 +88,7 @@ export default function ReimbursementClaimScreen() {
   const draftReady = useRef(false);
   const leaving = useRef(false);
   const member = useAuthStore((st) => st.dashboard?.member);
-  const owner = member ? `${member.entityName}|${member.empId}` : '';
+  const owner = reimbursementDraftOwner(member);
 
   const load = () => {
     setLoadError(null);
@@ -124,7 +128,7 @@ export default function ReimbursementClaimScreen() {
         if (pending && 'assets' in pending && !pending.canceled && pending.assets?.length) {
           addFiles(pending.assets.map((a, i) => {
             const mimeType = a.mimeType || 'image/jpeg';
-            return { uri: a.uri, name: withExtension(a.fileName || `bill-${Date.now()}-${i}`, mimeType), mimeType, size: a.fileSize || 0 };
+            return { uri: a.uri, name: readablePhotoName(a.fileName, mimeType, 'camera', i), mimeType, size: a.fileSize || 0 };
           }));
           setStep(2);
         }
@@ -256,7 +260,7 @@ export default function ReimbursementClaimScreen() {
       }
       const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission needed', source === 'camera' ? 'Allow camera access to photograph your bills.' : 'Allow photo access to attach your bills.');
+        permissionDeniedAlert(perm.canAskAgain, source === 'camera' ? 'camera' : 'photos', source === 'camera' ? 'photograph your bills' : 'attach your bills');
         return;
       }
       const res = source === 'camera'
@@ -265,7 +269,7 @@ export default function ReimbursementClaimScreen() {
       if (!res.canceled) {
         addFiles(res.assets.map((a, i) => {
           const mimeType = a.mimeType || 'image/jpeg';
-          return { uri: a.uri, name: withExtension(a.fileName || `bill-${Date.now()}-${i}`, mimeType), mimeType, size: a.fileSize || 0 };
+          return { uri: a.uri, name: readablePhotoName(a.fileName, mimeType, source, i), mimeType, size: a.fileSize || 0 };
         }));
       }
     } catch (e) {

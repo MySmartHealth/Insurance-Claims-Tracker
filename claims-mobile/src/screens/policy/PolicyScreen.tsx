@@ -4,7 +4,7 @@ import { openDocument } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { relationLabel, policyNameWithKind, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms } from '../../services/member';
+import { relationLabel, policyNameWithKind, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms, getPortfolio, modularOptionNumeral, PortfolioPolicy } from '../../services/member';
 import { shareFile } from '../../utils/files';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
@@ -22,6 +22,14 @@ export default function PolicyScreen() {
   const [terms, setTerms] = useState<PolicyTerms | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
   const [busyDoc, setBusyDoc] = useState<string | null>(null);
+  const [portfolio, setPortfolio] = useState<PortfolioPolicy[]>([]);
+
+  useEffect(() => {
+    getPortfolio().then((d) => setPortfolio(d.policies ?? [])).catch(() => setPortfolio([]));
+  }, []);
+  const mine = portfolio.find((x) => x.policy?.policyNumber === p?.policy.policyNumber);
+  const myOption = mine?.modularOption ?? null;
+  const myNumeral = modularOptionNumeral(myOption?.id);
 
   useEffect(() => {
     setTerms(null);
@@ -61,7 +69,7 @@ export default function PolicyScreen() {
         <ScreenHero title="Policy Coverage & Limits" subtitle={`Your corporate benefits at ${titleCase(p.policy.corporate)}`} spot="policy" tone="indigo" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
 
         {policies.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
             {policies.map((x) => {
               const active = x.policy.policyNumber === p.policy.policyNumber;
               return (
@@ -175,15 +183,31 @@ export default function PolicyScreen() {
               <View style={[styles.sectionIcon, { backgroundColor: Colors.gold }]}><Icon name="card" size={20} color={Colors.white} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>Modular benefit options</Text>
-                <Text style={styles.sectionSummary}>Sum insured per benefit under Options I–IX · your HR confirms your option</Text>
+                <Text style={styles.sectionSummary}>{myOption ? 'Your option and its cover, then every option for comparison' : 'Sum insured per benefit under Options I–IX · your HR confirms your option'}</Text>
               </View>
             </View>
+            {!!myOption && (
+              <View style={styles.sectionBody}>
+                <Text style={styles.myOptionLabel}>YOUR OPTION</Text>
+                <Text style={styles.myOptionName}>{[myNumeral && `Option ${myNumeral}`, myOption.name].filter(Boolean).join(' · ')}</Text>
+                {(mine?.modules ?? []).map((m) => (
+                  <View key={m.id} style={styles.moduleRow}>
+                    <Text style={styles.moduleName}>{m.name}</Text>
+                    <View style={styles.moduleFigures}>
+                      <Text style={styles.moduleFigure}>Cover <Text style={styles.moduleValue}>{formatINR(m.sumInsured)}</Text></Text>
+                      <Text style={styles.moduleFigure}>Used <Text style={styles.moduleValue}>{formatINR(m.used)}</Text></Text>
+                      <Text style={styles.moduleFigure}>Left <Text style={[styles.moduleValue, { color: Colors.success }]}>{formatINR(m.remaining)}</Text></Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionBody}>
               <View>
                 <View style={styles.tableRow}>
                   <Text style={[styles.tableHead, styles.tableFirst]}>Benefit</Text>
                   {MODULAR_OPTIONS.map((o) => (
-                    <Text key={o} style={[styles.tableHead, styles.tableCell]}>Option {o}</Text>
+                    <Text key={o} style={[styles.tableHead, styles.tableCell, o === myNumeral && styles.tableMine]}>{o === myNumeral ? 'Yours · ' : ''}Option {o}</Text>
                   ))}
                 </View>
                 {MODULAR_BENEFITS.map((b, i) => (
@@ -193,7 +217,7 @@ export default function PolicyScreen() {
                       {!!b.note && <Text style={styles.tableNote}>{b.note}</Text>}
                     </View>
                     {b.values.map((v, j) => (
-                      <Text key={j} style={[styles.tableCell, styles.tableValue, v === 'Nil' && { color: Colors.textTertiary }, v === '—' && { color: Colors.border }]}>{v}</Text>
+                      <Text key={j} style={[styles.tableCell, styles.tableValue, MODULAR_OPTIONS[j] === myNumeral && styles.tableMine, v === 'Nil' && { color: Colors.textTertiary }, v === '—' && { color: Colors.border }]}>{v}</Text>
                     ))}
                   </View>
                 ))}
@@ -240,7 +264,9 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 110 },
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.base },
-  tabs: { gap: Spacing.sm, paddingBottom: Spacing.base },
+  // The chip row runs edge to edge (like E-Cards) so it is clear it scrolls.
+  tabsWrap: { flexGrow: 0, marginHorizontal: -Spacing.lg },
+  tabs: { gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.base },
   tab: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
   tabActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
   tabText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
@@ -274,6 +300,14 @@ const styles = StyleSheet.create({
   escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   tableRow: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: Colors.divider },
   tableRowAlt: { backgroundColor: Colors.white },
+  tableMine: { backgroundColor: Colors.lavender, color: Colors.primary },
+  myOptionLabel: { fontSize: 10.5, fontWeight: '800', color: Colors.textTertiary, letterSpacing: 0.6 },
+  myOptionName: { fontSize: Typography.lg, fontWeight: '800', color: Colors.textPrimary, marginTop: 2, marginBottom: Spacing.sm },
+  moduleRow: { backgroundColor: Colors.white, borderRadius: Radius.md, padding: Spacing.md, marginTop: Spacing.xs, borderWidth: 1, borderColor: Colors.divider },
+  moduleName: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary },
+  moduleFigures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.base, marginTop: 4 },
+  moduleFigure: { fontSize: Typography.xs, color: Colors.textSecondary },
+  moduleValue: { fontWeight: '800', color: Colors.textPrimary },
   tableFirst: { width: 150, paddingVertical: Spacing.sm, paddingRight: Spacing.sm },
   tableCell: { width: 118, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
   tableHead: { fontSize: 10.5, fontWeight: '800', color: Colors.textTertiary, letterSpacing: 0.6, textTransform: 'uppercase' },

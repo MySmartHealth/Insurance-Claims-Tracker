@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { getClaims, getClaimIntimations } from '../../services/member';
 import { listTpaClaims, stepLabel, TpaClaim } from '../../services/tpaClaims';
-import { listReimbursementClaims, reimbursementStatusText, ReimbursementClaim } from '../../services/reimbursement';
+import { listReimbursementClaims, reimbursementStatusText, ReimbursementClaim, peekReimbursementDraft, reimbursementDraftOwner } from '../../services/reimbursement';
+import { useAuthStore } from '../../store/useAuthStore';
 import { apiErrorMessage } from '../../services/api';
 import { notifyStatusChanges } from '../../services/notifications';
 import { ApiClaim, ClaimIntimation } from '../../types/api';
@@ -76,6 +77,8 @@ export default function ClaimsListScreen() {
   const [rows, setRows] = useState<ClaimRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ hospital: string; files: number } | null>(null);
+  const owner = reimbursementDraftOwner(useAuthStore((st) => st.dashboard?.member));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,7 +105,8 @@ export default function ClaimsListScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+      peekReimbursementDraft(owner).then(setDraft);
+    }, [load, owner])
   );
 
   return (
@@ -128,8 +132,17 @@ export default function ClaimsListScreen() {
           <TouchableOpacity style={styles.reimburse} onPress={() => navigation.navigate('ReimbursementClaim')} activeOpacity={0.85}>
             <View style={styles.reimburseIcon}><Icon name="file" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.reimburseTitle}>Paid yourself? Claim reimbursement</Text>
-              <Text style={styles.reimburseSub}>Send your bills; your broker files the claim with the insurer</Text>
+              {draft ? (
+                <>
+                  <Text style={styles.reimburseTitle}>Finish your reimbursement claim</Text>
+                  <Text style={styles.reimburseSub}>Not sent yet{draft.hospital ? ` · ${draft.hospital}` : ''}{draft.files ? ` · ${draft.files} document${draft.files === 1 ? '' : 's'}` : ''}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.reimburseTitle}>Paid yourself? Claim reimbursement</Text>
+                  <Text style={styles.reimburseSub}>Send your bills; your broker files the claim with the insurer</Text>
+                </>
+              )}
             </View>
             <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
           </TouchableOpacity>

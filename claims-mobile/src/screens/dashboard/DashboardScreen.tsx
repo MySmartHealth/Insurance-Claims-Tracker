@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { getDashboard, relationLabel, policyKindLabel, policyNameWithKind, getEnrollmentStatus } from '../../services/member';
 import { apiErrorMessage } from '../../services/api';
@@ -21,6 +22,7 @@ const greeting = () => {
 
 export default function DashboardScreen() {
   const navigation = useNavigation<any>();
+  const focused = useIsFocused();
   const dashboard = useAuthStore((s) => s.dashboard);
   const dashboardError = useAuthStore((s) => s.dashboardError);
   const setDashboard = useAuthStore((s) => s.setDashboard);
@@ -84,6 +86,8 @@ export default function DashboardScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Colors.primary} />}>
         {/* ── Hero ── */}
         <SafeAreaView edges={['top']} style={styles.hero}>
+          {/* Light icons over the navy hero while Home is showing; the app-wide bar is dark. */}
+          {focused && <StatusBar style="light" />}
           <HeroBlobs />
           <View style={styles.heroTop}>
             <View style={{ flex: 1 }}>
@@ -91,8 +95,8 @@ export default function DashboardScreen() {
               <Text style={styles.greeting}>{greeting()},</Text>
               <Text style={styles.hello}>{firstName || 'there'}</Text>
             </View>
-            <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Help')}>
-              <Icon name="bell" size={20} color={Colors.white} />
+            <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Help')} accessibilityLabel="Help and support">
+              <Icon name="help" size={20} color={Colors.white} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.avatar} onPress={() => navigation.navigate('Profile')}>
               <Text style={styles.avatarText}>{initials(member?.name) || '?'}</Text>

@@ -8,6 +8,7 @@ export type IconName =
   | 'hospital'
   | 'shield'
   | 'bell'
+  | 'help'
   | 'user'
   | 'users'
   | 'plus'
@@ -73,6 +74,13 @@ export default function Icon({ name, size = 22, color = '#24205C', strokeWidth =
         <>
           <Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" {...p} />
           <Path d="M10 20a2 2 0 0 0 4 0" {...p} />
+        </>
+      )}
+      {name === 'help' && (
+        <>
+          <Circle cx="12" cy="12" r="9" {...p} />
+          <Path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6" {...p} />
+          <Circle cx="12" cy="17" r="0.6" fill={color} stroke={color} />
         </>
       )}
       {name === 'user' && (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, useWindowDimensions } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -116,19 +117,21 @@ export default function LoginScreen() {
   };
 
   const resendIn = challenge ? Math.max(0, Math.ceil((challenge.resendAt - now) / 1000)) : 0;
+  // On most phones (under ~960dp tall) a smaller header keeps Sign In above the fold.
+  const compact = useWindowDimensions().height < 960;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={[styles.blob, { top: -80, right: -60, backgroundColor: Colors.lavender }]} />
       <View style={[styles.blob, { top: 220, left: -90, backgroundColor: Colors.softRose }]} />
       <View style={[styles.blob, { bottom: -40, right: -40, width: 180, height: 180, backgroundColor: Colors.tealLight }]} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAware>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.brandSection}>
-            <Image source={require('../../../assets/logo-mark.png')} style={styles.logoMark} resizeMode="contain" />
+          <View style={[styles.brandSection, compact && { paddingTop: Spacing.sm, marginBottom: Spacing.base }]}>
+            <Image source={require('../../../assets/logo-mark.png')} style={[styles.logoMark, compact && styles.logoMarkCompact]} resizeMode="contain" />
             <Text style={styles.appName}>{BRAND.appName}</Text>
             <Text style={styles.tagline}>Your corporate health benefits, one tap away.</Text>
-            <HeroCare width={250} height={140} />
+            <HeroCare width={compact ? 200 : 250} height={compact ? 104 : 140} />
           </View>
 
           <GlassCard tone="light" intensity={40} style={styles.card} contentStyle={styles.cardInner}>
@@ -181,7 +184,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
           <Text style={styles.helpText}>Your employer must have enrolled you with {BRAND.broker}. For help contact {BRAND.supportEmail}.</Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }
@@ -191,6 +194,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
   brandSection: { alignItems: 'center', paddingTop: Spacing.lg, marginBottom: Spacing.lg },
   logoMark: { width: 168, height: 72, marginBottom: Spacing.md },
+  logoMarkCompact: { width: 140, height: 60, marginBottom: Spacing.sm },
   appName: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.teal, letterSpacing: -0.5, marginBottom: Spacing.xs },
   tagline: { fontSize: Typography.base, color: Colors.textSecondary },
   card: { borderRadius: Radius.xl, ...Shadow.lg },

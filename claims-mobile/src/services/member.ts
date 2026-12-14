@@ -203,3 +203,29 @@ export const policyNameWithKind = (productName: string, policyType: string, sep 
   const kind = policyKindLabel(productName, policyType);
   return productName.trim().toLowerCase() === kind.toLowerCase() ? productName : `${productName}${sep}${kind}`;
 };
+
+// Benefits portfolio: per policy, the member's own Modular option and its modules
+// (sum insured, used, remaining). Amounts come as strings.
+export interface PortfolioModule {
+  id: string;
+  code?: string;
+  name: string;
+  sumInsured?: string | number;
+  used?: string | number;
+  remaining?: string | number;
+  notes?: string;
+}
+export interface PortfolioPolicy {
+  policy: { policyNumber: string };
+  isModular?: boolean;
+  modularOption?: { id?: string; name?: string; sumInsured?: string | number; used?: string | number; remaining?: string | number } | null;
+  modules?: PortfolioModule[];
+}
+export const getPortfolio = async () =>
+  (await api.get<{ policies?: PortfolioPolicy[] }>('/api/v2/member/portfolio/')).data;
+
+/** "modular-viii" → "VIII", the option number the broker's schedule uses. */
+export const modularOptionNumeral = (id?: string) => {
+  const m = /modular-([ivx]+)\b/i.exec(id || '');
+  return m ? m[1].toUpperCase() : '';
+};

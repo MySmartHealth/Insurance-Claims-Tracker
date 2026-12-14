@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'rea
 import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import useConfirmDiscard from '../../hooks/useConfirmDiscard';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { searchHospitals, relationLabel, isOpdPolicy, policyKindLabel } from '../../services/member';
 import { intimateTpaClaim, COVER_CODES } from '../../services/tpaClaims';
@@ -51,6 +52,12 @@ export default function NewClaimScreen() {
   const [doctor, setDoctor] = useState('');
   const [room, setRoom] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const allowLeave = useConfirmDiscard(
+    navigation,
+    step > 0 || !!(hospital || hospitalQuery.trim() || diagnosis.trim() || amount || doctor.trim() || room || dod),
+    'Discard this claim?',
+    "The claim details you entered haven't been sent."
+  );
 
   useEffect(() => {
     if (opd) {
@@ -128,6 +135,7 @@ export default function NewClaimScreen() {
         Alert.alert('Not confirmed by the insurer', res?.error || "The insurer didn't confirm this intimation. Please try again or call the helpline.");
         return;
       }
+      allowLeave();
       Alert.alert(
         'Claim registered with the TPA',
         `Claim number (CCN): ${res.tpa_claim_number}\n\n${mode === 'cashless' ? 'Show your e-card at the hospital insurance desk; the TPA will respond on pre-authorisation.' : 'Next, add your bank details and upload the bills and documents.'}`,

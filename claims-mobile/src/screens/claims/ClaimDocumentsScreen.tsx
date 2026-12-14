@@ -7,6 +7,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { listTpaClaims, uploadTpaDocuments, TPA_DOCUMENTS, TpaDocKey, TpaClaim } from '../../services/tpaClaims';
 import { apiErrorMessage } from '../../services/api';
+import { readablePhotoName, permissionDeniedAlert } from '../../utils/files';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
@@ -64,9 +65,9 @@ export default function ClaimDocumentsScreen() {
       return;
     }
     const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Permission needed', source === 'camera' ? 'Allow camera access to photograph documents.' : 'Allow photo access to attach documents.');
+    if (!perm.granted) return permissionDeniedAlert(perm.canAskAgain, source === 'camera' ? 'camera' : 'photos', source === 'camera' ? 'photograph documents' : 'attach documents');
     const res = source === 'camera' ? await ImagePicker.launchCameraAsync({ quality: 0.7 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true });
-    if (!res.canceled) add(key, res.assets.map((a, i) => ({ uri: a.uri, name: a.fileName || `${key}-${Date.now()}-${i}.jpg`, mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
+    if (!res.canceled) add(key, res.assets.map((a, i) => ({ uri: a.uri, name: readablePhotoName(a.fileName, a.mimeType || 'image/jpeg', source, i), mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
   };
 
   const submit = async () => {

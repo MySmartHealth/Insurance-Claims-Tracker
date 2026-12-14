@@ -24,7 +24,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: 'How do I file a claim?',
-    a: 'Go to Claims → Intimate Claim. Choose the policy and member, pick cashless or reimbursement, enter the hospital, illness, dates and amount. For reimbursement, upload bills and documents from the claim after treatment.',
+    a: 'Go to Claims → Intimate Claim. Choose the policy and member, pick cashless or reimbursement, enter the hospital, illness, dates and amount. If you have already paid the hospital, use Claims → Claim reimbursement instead: choose the patient, enter the treatment details and attach your bills (PDF or photos), and your broker files the claim with the insurer.',
     tags: ['claim'],
   },
   {

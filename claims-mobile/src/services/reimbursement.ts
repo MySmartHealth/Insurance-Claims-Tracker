@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import { api } from './api';
 
 // Member reimbursement claims (`/api/v2/member/reimbursement-claims/`), as the
@@ -165,3 +166,24 @@ export const downloadReimbursementDocument = async (claimId: number, docId: numb
 
 /** The portal's tone for a status: settled/approved good, rejected bad, query needs action. */
 export const reimbursementStatusText = (c: ReimbursementClaim) => c.status_label || (c.status ? c.status.replace(/_/g, ' ').replace(/^\w/, (x) => x.toUpperCase()) : 'Submitted');
+
+// The unsent claim form is kept in app-private cache (the camera or file picker can make
+// Android kill the app on low-memory phones). One draft, tagged with the member it belongs to.
+export const REIMBURSEMENT_DRAFT_PATH = `${FileSystem.cacheDirectory}reimbursement-draft.json`;
+export const REIMBURSEMENT_DRAFT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+export const reimbursementDraftOwner = (member?: { entityName?: string; empId?: string | number } | null) =>
+  member ? `${member.entityName}|${member.empId}` : '';
+
+/** The member's unsent claim, if there is one, for the "finish your claim" prompt. */
+export const peekReimbursementDraft = async (owner: string): Promise<{ hospital: string; files: number; savedAt: number } | null> => {
+  if (!owner) return null;
+  try {
+    const info = await FileSystem.getInfoAsync(REIMBURSEMENT_DRAFT_PATH);
+    if (!info.exists) return null;
+    const d = JSON.parse(await FileSystem.readAsStringAsync(REIMBURSEMENT_DRAFT_PATH));
+    if (d.owner !== owner || Date.now() - d.savedAt >= REIMBURSEMENT_DRAFT_MAX_AGE_MS) return null;
+    return { hospital: String(d.hospital || ''), files: Array.isArray(d.files) ? d.files.length : 0, savedAt: d.savedAt };
+  } catch {
+    return null;
+  }
+};

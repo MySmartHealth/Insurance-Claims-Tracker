@@ -116,6 +116,34 @@ Tested on all three Vivriti demo accounts. **No claim was sent**: sending would 
 
 Still to confirm with the vendor: the submit response and status values were taken from the portal's code (`claim.reference`, `status`, `status_label`, `status_note`, `documents[]`; 409 returns the existing claim). Every demo policy's `claim_form_url` is empty, so the form shows "ask your broker for the claim form".
 
+## Addendum (15 Dec): release build test
+
+Run on a **release** APK (Gradle `assembleRelease`, x86_64, same code as production versionCode 4) on the Pixel 9 emulator (Android 17, 2 GB), installed fresh. Signed in with the Vivriti demo accounts (VAM, then VCL for the Modular policy). No claims, dependant requests or profile changes were sent. The fixes below were rebuilt into a second release APK and every failed item was retested on it.
+
+**Passed first time:** wrong password, sign-in, Home, E-Cards (424 handled, PDF share), keyboard on Intimate Claim, reimbursement review/kill-restore/discard, gallery via the system photo picker (no permission prompt) and camera, Hospitals (18,863; search, city filter, maps fallback), Policy and Modular policy copy, Escalation (dialer, email fallback), Downloads, Enrolment (closed window), Sign out, Create account, Forgot password. No crashes or JS errors in logcat on either build; cold start 2.5 s.
+
+| ID | Area | First run | Fix | Retest |
+|---|---|---|---|---|
+| PERM-01 | Permissions | FAIL: release manifest asked for microphone (`RECORD_AUDIO`) and draw-over-apps (`SYSTEM_ALERT_WINDOW`); camera text said "photograph damage"; unused `expo-camera` shipped its barcode model (~6 MB per ABI) | Both permissions removed in the manifest and image-picker config (microphone off); wording now "bills and medical documents"; `expo-camera` uninstalled (nothing imported it) | PASS: neither permission requested; x86_64 APK 44 → 35.9 MB |
+| AUTH-08 | Login keyboard | FAIL: after the keyboard closed a ~205 px gap stayed and hid Sign In | `KeyboardAware` (pads by the keyboard height from Keyboard events) replaces `KeyboardAvoidingView` on Login, Sign up, Forgot password, Onboarding and Help | PASS: no gap after closing; with the keyboard open the form scrolls to Password and Sign In |
+| AUTH-09 | Login fold | FAIL: Sign In half below the fold | Smaller logo and illustration on screens under 960 dp tall | PASS |
+| UI-02 | Login card | FAIL: grey edges and an inner rectangle (Android shadow showing through the translucent fill) | Light glass cards are near-opaque on Android | PASS |
+| UI-04 | Glass sheen | FAIL: sheen ended in a hard line | Gradient sheen that fades out | PASS |
+| UI-03 | Home status bar | FAIL: dark icons on the navy header | Light status bar while Home is focused; dark elsewhere | PASS |
+| HOME-05 | Home header | FAIL: bell icon opened Help | "?" help icon | PASS |
+| UI-05 | E-card | FAIL: background pattern drawn at a fixed 340×260 and cut off | Pattern fills the card | PASS |
+| UI-06 | Policy chips | FAIL: chip row clipped, OPD and Modular hidden | Row runs edge to edge, so it visibly scrolls | PASS |
+| POL-05 | Modular option | FAIL: the member's own option was not shown | Reads `/api/v2/member/portfolio/`: "Your option: Option VIII · Maternity" with each module's cover, used and remaining; that column is highlighted in the options table | PASS: ₹5,00,000 matches the table's Option VIII maternity value |
+| CLAIM-08 | Intimate Claim | FAIL: ✕/back discarded a filled form without asking | "Discard this claim?" once anything is entered | PASS |
+| DEP-02 | Dependant request | FAIL: same | "Discard this request?" | PASS |
+| RC-09 | Camera denied for good | FAIL: only "Permission needed"; no way to recover | "Camera access is off" with **Open settings** (reimbursement and claim documents) | PASS: opens the app's settings page |
+| RC-10 | Photo names | FAIL: camera/gallery files kept machine names (`<uuid>.jpg`, `42.png`) shown to the member and the broker | Camera photos named `photo-YYYYMMDD-HHMMSS.jpg`; machine-named gallery images `image-…` | PASS |
+| RC-12 | Unsent claim | FAIL: no sign of a saved draft after the app restarted | Claims card becomes "Finish your reimbursement claim · Not sent yet · hospital · N documents" | PASS: shown after force-stop; restore and discard work |
+| HELP-03 | FAQ | FAIL: "How do I file a claim?" did not mention reimbursement | Answer points to Claims → Claim reimbursement | PASS |
+| HELP-04 | Care Concierge keyboard | FAIL: input hidden behind the keyboard | `KeyboardAware`; then the navigation-bar inset added back (React Native reports the keyboard height without it, ~24 dp short) | PASS on the second rebuild: the input sits on top of the keyboard and returns to the bottom when it closes; the Intimate Claim footer also sits just above the keyboard |
+
+Not changed: the Wellness tab is teal by design (it opens the separate wellness app). Claim documents (TPA upload) has no draft persistence yet. The production AAB is 71.5 MB, mostly debug symbols and four ABIs; Play delivers per-device splits. Minification is off.
+
 ## Environment notes
 
 - To avoid low-memory kills on the 2 GB emulator, the Google apps were disabled with `pm disable-user`: Chrome, Maps, Gmail, Photos, YouTube, Messages, Google app, Digital Wellbeing and Docs. This is also how BUG-08 surfaced. Re-enable them with `adb shell pm enable <package>`.

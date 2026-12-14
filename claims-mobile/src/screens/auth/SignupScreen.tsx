@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { employeeSignup } from '../../services/auth';
@@ -50,7 +51,7 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+      <KeyboardAware>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <ScreenHero title="Create account" subtitle="Get your Portal Login ID using your HR details" spot="profile" tone="violet" compact onBack={() => navigation.goBack()} style={{ marginHorizontal: 0 }} />
           <View style={styles.card}>
@@ -74,7 +75,7 @@ export default function SignupScreen() {
           </View>
           <Text style={styles.note}>Your email and mobile are verified with this signup and can be used to sign in later.</Text>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAware>
     </SafeAreaView>
   );
 }
