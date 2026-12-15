@@ -56,7 +56,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.way2wealth.w2whealth",
+      "package": "com.w2whealth",
       "permissions": [
         "android.permission.CAMERA"
       ],
