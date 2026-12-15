@@ -130,7 +130,7 @@ export default function EnrollmentScreen() {
                   <Text style={styles.lastMeta}>{last.policy_no}</Text>
                 </View>
               )}
-              <Text style={styles.closedHint}>To add a family member outside the window, use Profile → Request a change. Your HR team can also reopen enrolment.</Text>
+              <Text style={styles.closedHint}>Family members can be added only during Online enrolment. Outside the enrolment window, contact your HR team.</Text>
             </View>
           )}
           {ui && !open && (

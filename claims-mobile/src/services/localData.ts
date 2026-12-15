@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { forgetHomePincode } from './hospitalSearch';
 
 // Claim statuses the member has already been told about (see notifications.ts).
 export const CLAIM_STATUS_SEEN_KEY = 'w2w.claim_status_seen';
@@ -30,6 +31,7 @@ export const wipeLocalData = async () => {
   const { dir, names } = await cacheEntries();
   await Promise.all(names.filter((n) => PICKER_DIRS.has(n) || DOC_FILE.test(n)).map((n) => remove(dir + n)));
   await AsyncStorage.removeItem(CLAIM_STATUS_SEEN_KEY).catch(() => {});
+  await forgetHomePincode();
   await Notifications.dismissAllNotificationsAsync().catch(() => {});
 };
 

@@ -8,6 +8,9 @@ export const BRAND = {
   insurer: 'ICICI Lombard General Insurance',
   supportEmail: 'claims@way2wealth.com',
   supportPhone: '1800-000-0000',
+  // Group personal accident (GPA) claims go through the broker, so employees don't see
+  // GPA policies anywhere in the app (matches the web portal).
+  hidePersonalAccident: true,
   // Wellness tab hands off to the wellness partner app. Set the app's deep link
   // (opened when installed) and the store page used as a fallback.
   wellnessAppUrl: 'https://wellness.way2wealth.com/app',

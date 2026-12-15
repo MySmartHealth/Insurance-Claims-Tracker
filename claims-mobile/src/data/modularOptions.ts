@@ -42,4 +42,3 @@ export const MODULAR_BENEFITS: ModularBenefit[] = [
   },
 ];
 
-export const isModularPolicy = (productName: string, policyType: string) => /modular/i.test(`${productName} ${policyType}`);

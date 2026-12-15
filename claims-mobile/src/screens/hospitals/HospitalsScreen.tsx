@@ -1,37 +1,67 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { openMap, openPhone } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { EmptyHospitals } from '../../components/Illustrations';
-import { searchHospitals } from '../../services/member';
+import { searchHospitals, HospitalQuery } from '../../services/member';
+import { planHospitalSearch, getHomePincode, pincodeFromLocation } from '../../services/hospitalSearch';
 import { apiErrorMessage } from '../../services/api';
 import { ApiHospital } from '../../types/api';
 import { titleCase } from '../../utils/format';
 
 const CITIES = ['Chennai', 'Bangalore', 'Mumbai', 'Hyderabad', 'Delhi', 'Pune', 'Kolkata'];
+const NEAR = 'near';
+
+// Addresses usually end with "City - Pincode" already: add them only when missing.
+const fullAddress = (h: ApiHospital) => {
+  const addr = titleCase(h.Address || '');
+  const has = (s?: string) => !!s && addr.toLowerCase().includes(s.toLowerCase());
+  return [addr, !has(h.City) ? h.City : '', !has(h.Pincode) ? h.Pincode : ''].filter(Boolean).join(', ');
+};
 
 export default function HospitalsScreen() {
   const [search, setSearch] = useState('');
-  const [city, setCity] = useState<string>('');
+  // '' = all of India, NEAR = around the member, else a quick-city button
+  const [city, setCity] = useState<string>(NEAR);
+  const [home, setHome] = useState<string | null | undefined>(undefined);
+  const [locating, setLocating] = useState(false);
   const [items, setItems] = useState<ApiHospital[]>([]);
   const [count, setCount] = useState(0);
+  const [label, setLabel] = useState<string | undefined>();
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
+  const plan = useRef<HospitalQuery>({});
+
+  // Start with hospitals around the member (client UAT row 29): profile pincode, or one
+  // saved from the phone's location earlier.
+  useEffect(() => {
+    getHomePincode().then((pin) => {
+      setHome(pin);
+      if (!pin) setCity((c) => (c === NEAR ? '' : c));
+    });
+  }, []);
 
   const load = useCallback(async (nextPage: number, append: boolean) => {
+    if (home === undefined) return; // still finding the member's pincode
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
     try {
-      const data = await searchHospitals({ search: search.trim() || undefined, city: city || undefined, page: nextPage });
+      if (!append) {
+        const p = await planHospitalSearch(search, { city: city && city !== NEAR ? city : undefined, home: city === NEAR ? home : search.trim() ? home : null });
+        if (id !== reqId.current) return;
+        plan.current = p.params;
+        setLabel(p.label);
+      }
+      const data = await searchHospitals({ ...plan.current, page: nextPage, page_size: 20 });
       if (id !== reqId.current) return;
-      setItems((prev) => (append ? [...prev, ...data.results] : data.results));
+      setItems((prev) => (append ? [...prev, ...data.results.filter((h) => !prev.some((x) => x.id === h.id))] : data.results));
       setCount(data.count);
       setHasMore(!!data.next);
       setPage(nextPage);
@@ -40,16 +70,32 @@ export default function HospitalsScreen() {
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [search, city]);
+  }, [search, city, home]);
 
   // Debounced search / filter
   useEffect(() => {
-    const t = setTimeout(() => load(1, false), 400);
+    const t = setTimeout(() => load(1, false), 450);
     return () => clearTimeout(t);
   }, [load]);
 
-  const openMaps = (h: ApiHospital) =>
-    openMap(`${h.HospitalName}, ${h.Address}, ${h.City} ${h.Pincode}`);
+  const useMyLocation = async () => {
+    setLocating(true);
+    try {
+      const pin = await pincodeFromLocation();
+      if (pin) {
+        setHome(pin);
+        setCity(NEAR);
+      } else {
+        Alert.alert('Location not available', 'Allow location for W2W Health, or type your area or pincode in the search box.');
+      }
+    } catch {
+      Alert.alert('Location not available', 'Type your area or pincode in the search box instead.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const chips = [NEAR, '', ...CITIES];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -63,25 +109,35 @@ export default function HospitalsScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
-            <ScreenHero title="Cashless Network Hospitals" subtitle="Search the insurer's empanelled hospitals across India" spot="hospital" tone="sapphire" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
+            <ScreenHero title="Cashless Network Hospitals" subtitle="Search by hospital name, area, city or pincode" spot="hospital" tone="sapphire" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
             <View style={styles.search}>
               <Icon name="search" size={20} color={Colors.textTertiary} />
-              <TextInput style={styles.searchInput} placeholder="Hospital name, area or city..." placeholderTextColor={Colors.textTertiary} value={search} onChangeText={setSearch} returnKeyType="search" />
+              <TextInput style={styles.searchInput} placeholder="e.g. Apollo Kilpauk, 600010, Chennai" placeholderTextColor={Colors.textTertiary} value={search} onChangeText={setSearch} returnKeyType="search" />
               {!!search && (
                 <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search"><Text style={styles.clear}>✕</Text></TouchableOpacity>
               )}
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap}>
-              {['', ...CITIES].map((c) => {
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap} keyboardShouldPersistTaps="handled">
+              {chips.map((c) => {
                 const active = c === city;
+                const text = c === NEAR ? (home ? 'Near you' : 'Near me') : c || 'All India';
                 return (
-                  <TouchableOpacity key={c || 'all'} style={[styles.chip, active && styles.chipActive]} onPress={() => setCity(c)}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{c || 'All'}</Text>
+                  <TouchableOpacity
+                    key={c || 'all'}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => (c === NEAR && !home ? useMyLocation() : setCity(c))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    {c === NEAR && (locating ? <ActivityIndicator size="small" color={active ? Colors.white : Colors.sapphire} /> : <Icon name="pin" size={14} color={active ? Colors.white : Colors.sapphire} />)}
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{text}</Text>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
-            <Text style={styles.count}>{loading && !items.length ? 'Searching…' : `${count.toLocaleString('en-IN')} hospital${count === 1 ? '' : 's'}`}</Text>
+            <Text style={styles.count}>
+              {loading && !items.length ? 'Searching…' : `${count.toLocaleString('en-IN')} hospital${count === 1 ? '' : 's'}${label ? ` ${label}, nearest first` : ''}`}
+            </Text>
             {error && <Text style={styles.error}>{error}</Text>}
           </View>
         }
@@ -94,23 +150,24 @@ export default function HospitalsScreen() {
             <Text style={styles.name}>{titleCase(h.HospitalName)}</Text>
             <View style={styles.addrRow}>
               <Icon name="pin" size={16} color={Colors.textTertiary} />
-              <Text style={styles.addr}>{titleCase(h.Address)}{h.City ? `, ${h.City}` : ''}{h.Pincode ? ` - ${h.Pincode}` : ''}</Text>
+              <Text style={styles.addr}>{fullAddress(h)}</Text>
             </View>
             <View style={styles.actions}>
-              <TouchableOpacity style={styles.mapBtn} onPress={() => openMaps(h)}>
+              {!!String(h.PhoneNo || '').trim() && (
+                <TouchableOpacity style={styles.actionBtn} onPress={() => openPhone(String(h.PhoneNo))} accessibilityRole="button" accessibilityLabel={`Call ${titleCase(h.HospitalName)}`}>
+                  <Icon name="phone" size={16} color={Colors.white} />
+                  <Text style={styles.actionBtnText}>Call</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={styles.mapBtn} onPress={() => openMap(`${h.HospitalName}, ${fullAddress(h)}`)} accessibilityRole="button">
                 <Text style={styles.mapBtnText}>Get directions</Text>
                 <Icon name="chevron-right" size={16} color={Colors.accent} />
               </TouchableOpacity>
-              {!!h.PhoneNo && (
-                <TouchableOpacity style={styles.mapBtn} onPress={() => openPhone(String(h.PhoneNo))}>
-                  <Text style={styles.mapBtnText}>Call</Text>
-                </TouchableOpacity>
-              )}
             </View>
           </View>
         )}
         ListFooterComponent={loading && items.length ? <ActivityIndicator color={Colors.primary} style={{ margin: Spacing.lg }} /> : undefined}
-        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><EmptyHospitals size={140} /><Text style={styles.emptyText}>No hospitals match these filters.</Text></View> : undefined}
+        ListEmptyComponent={!loading && !error ? <View style={styles.empty}><EmptyHospitals size={140} /><Text style={styles.emptyText}>No hospitals match. Try an area, city or pincode.</Text></View> : undefined}
       />
     </SafeAreaView>
   );
@@ -119,14 +176,12 @@ export default function HospitalsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   list: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: 110 },
-  title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
-  subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2, marginBottom: Spacing.base, lineHeight: 19 },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.white, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: Spacing.base, height: 52 },
   searchInput: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary },
   clear: { color: Colors.textTertiary, fontSize: Typography.base, paddingHorizontal: 4 },
   chipsWrap: { flexGrow: 0, marginHorizontal: -Spacing.lg },
   chips: { gap: Spacing.sm, paddingVertical: Spacing.base, paddingHorizontal: Spacing.lg },
-  chip: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
   chipActive: { backgroundColor: Colors.sapphire, borderColor: Colors.sapphire },
   chipText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
   chipTextActive: { color: Colors.white },
@@ -137,12 +192,14 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 10.5, fontWeight: '700', color: Colors.sapphire, letterSpacing: 0.8, flex: 1 },
   pill: { backgroundColor: Colors.successLight, borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.full },
   pillText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.success },
-  name: { fontSize: Typography.md, fontWeight: '800', color: Colors.textPrimary, marginBottom: Spacing.sm },
+  name: { fontSize: Typography.md, fontWeight: '800', color: Colors.textPrimary, marginBottom: Spacing.xs },
   addrRow: { flexDirection: 'row', gap: Spacing.xs, alignItems: 'flex-start' },
   addr: { flex: 1, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 19 },
-  actions: { flexDirection: 'row', gap: Spacing.lg, marginTop: Spacing.md },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, marginTop: Spacing.md },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.success, paddingHorizontal: Spacing.base, paddingVertical: 7, borderRadius: Radius.full },
+  actionBtnText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.white },
   mapBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   mapBtnText: { fontSize: Typography.sm, fontWeight: '700', color: Colors.accent },
   empty: { padding: Spacing.xxl, alignItems: 'center' },
-  emptyText: { color: Colors.textSecondary },
+  emptyText: { color: Colors.textSecondary, textAlign: 'center' },
 });

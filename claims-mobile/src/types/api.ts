@@ -161,6 +161,8 @@ export interface PolicyEscalation {
   productName: string;
   tpaContacts: EscalationContact[];
   brokerContacts: EscalationContact[];
+  // Client HR point of contact. The web portal shows it; not yet in the mobile API.
+  hrContacts?: EscalationContact[];
 }
 
 export interface EcardInfo {

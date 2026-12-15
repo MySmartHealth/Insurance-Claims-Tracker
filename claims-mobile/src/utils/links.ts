@@ -1,5 +1,7 @@
 import { Alert, Linking } from 'react-native';
 import { API_HOST } from '../services/api';
+import { downloadMemberFile } from '../services/member';
+import { viewFile } from './files';
 
 /**
  * Opens an external link (maps, dialler, email, document URL) without failing
@@ -46,6 +48,17 @@ export const openDocument = (raw: string, host = API_HOST) => {
   if (!url) {
     Alert.alert("Can't open this document", 'The link for this document is not valid. Please ask your HR or broker for a copy.');
     return Promise.resolve(false);
+  }
+  // Documents on our API need the member's token: download them in the app and open
+  // them in the viewer. (In a browser they fail with "Missing bearer token".)
+  if (url.startsWith(API_HOST.replace(/\/+$/, '') + '/')) {
+    return downloadMemberFile(url)
+      .then((file) => viewFile(file, (url.split('?')[0].replace(/\/+$/, '').split('/').pop() || 'document')))
+      .then(() => true)
+      .catch((e: any) => {
+        Alert.alert("Can't open this document", e?.response?.status === 404 ? 'This document has not been uploaded yet.' : e?.message || 'Please try again.');
+        return false;
+      });
   }
   return openLink(url, { what: 'this document', detail: 'Install a browser or PDF viewer and try again.' });
 };

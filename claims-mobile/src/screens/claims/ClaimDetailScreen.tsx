@@ -8,7 +8,7 @@ import { statusStyle } from '../../components/ClaimCard';
 import { intimationToRow, claimToRow, reimbursementToRow } from './ClaimsListScreen';
 import { downloadReimbursementDocument, ReimbursementClaim, ReimbursementDocument } from '../../services/reimbursement';
 import { apiErrorMessage } from '../../services/api';
-import { shareFile } from '../../utils/files';
+import { viewFile } from '../../utils/files';
 import { formatDateShort, formatINR, isZeroAmount } from '../../utils/format';
 
 const HIDDEN = /^(id|user|member|created_by|updated_by|raw|_)/i;
@@ -74,7 +74,7 @@ export default function ClaimDetailScreen() {
     setDownloading(String(d.id));
     try {
       const file = await downloadReimbursementDocument((claim as ReimbursementClaim).id, d.id);
-      await shareFile(file, (d.file_name || d.label || `document-${d.id}`).replace(/\.[a-z0-9]+$/i, ''));
+      await viewFile(file, (d.file_name || d.label || `document-${d.id}`).replace(/\.[a-z0-9]+$/i, ''));
     } catch (e) {
       Alert.alert('Could not download this document', apiErrorMessage(e, 'Please try again.'));
     } finally {
@@ -137,15 +137,15 @@ export default function ClaimDetailScreen() {
 
         {kind === 'intimation' && (
           <>
-            <TouchableOpacity style={styles.uploadCard} onPress={() => navigation.navigate('NewClaim', { policyNumber: claim?.PolicyNumber })} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.uploadCard} onPress={() => navigation.navigate('ReimbursementClaim')} activeOpacity={0.85}>
               <View style={styles.uploadIcon}><Icon name="plus" size={20} color={Colors.white} /></View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.uploadTitle}>Register this claim with the TPA</Text>
-                <Text style={styles.uploadSub}>This was a broker notification only. Register it with the insurer to get a claim number and upload documents.</Text>
+                <Text style={styles.uploadTitle}>Paid the bills yourself?</Text>
+                <Text style={styles.uploadSub}>Send the bills and documents to Way2Wealth to claim them back.</Text>
               </View>
               <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
             </TouchableOpacity>
-            <Text style={styles.note}>Broker notifications don't reach the insurer. For urgent help use Communication & Escalation.</Text>
+            <Text style={styles.note}>Way2Wealth has this notification. For urgent help use Communication & Escalation.</Text>
           </>
         )}
       </ScrollView>

@@ -9,12 +9,21 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import Spot from '../../components/Spots';
+import { useAuthStore } from '../../store/useAuthStore';
+import { policyDisplayName } from '../../utils/policies';
 
 // Downloads (§6.6): broker-shared documents and reimbursement (non-cashless) forms.
 export default function DownloadsScreen() {
   const navigation = useNavigation<any>();
   const [docs, setDocs] = useState<DownloadItem[] | null>(null);
   const [forms, setForms] = useState<DownloadItem[] | null>(null);
+  const policies = useAuthStore((s) => s.dashboard?.policies ?? []);
+  // Documents uploaded on each policy (T&C, claim form, escalation matrix…), as on the Policy tab.
+  const policyDocs: DownloadItem[] = policies.flatMap((p) =>
+    (p.documents ?? [])
+      .filter((d) => d.uploaded !== false && (d.url || d.viewUrl))
+      .map((d) => ({ ...d, id: `${p.policy.policyNumber}-${String(d.key ?? d.id)}`, title: String(d.name || d.title || 'Policy document'), category: policyDisplayName(p.policy), url: String(d.viewUrl || d.url) }) as DownloadItem)
+  );
 
   useEffect(() => {
     getDownloads().then(setDocs).catch(() => setDocs([]));
@@ -47,9 +56,10 @@ export default function DownloadsScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <ScreenHero title="Downloads & forms" subtitle="Policy guides, claim forms and benefit documents" spot="upload" tone="gold" compact onBack={() => navigation.goBack()} style={{ marginHorizontal: 0 }} />
+        {section('Your policy documents', policyDocs, 'No policy documents are uploaded yet. The claim form, one-page benefit note and escalation matrix appear here once your broker uploads them.')}
         {section('Documents from your broker', docs, 'No documents have been shared yet.')}
         {section('Reimbursement (non-cashless) forms', forms, 'No forms are published for your policy yet. Policy-specific claim forms are on the Policy tab.')}
-        {docs && forms && !docs.length && !forms.length && <View style={{ alignItems: 'center', marginTop: Spacing.lg }}><Spot name="search" size={110} /></View>}
+        {docs && forms && !docs.length && !forms.length && !policyDocs.length && <View style={{ alignItems: 'center', marginTop: Spacing.lg }}><Spot name="search" size={110} /></View>}
       </ScrollView>
     </SafeAreaView>
   );

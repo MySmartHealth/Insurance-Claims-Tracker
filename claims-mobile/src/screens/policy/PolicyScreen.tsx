@@ -4,13 +4,15 @@ import { openDocument } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { relationLabel, policyNameWithKind, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms, getPortfolio, modularOptionNumeral, PortfolioPolicy } from '../../services/member';
-import { shareFile } from '../../utils/files';
+import { relationLabel, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms, getPortfolio, modularOptionNumeral, PortfolioPolicy } from '../../services/member';
+import { shareFile, viewFile } from '../../utils/files';
+import { policyDisplayName, kindOfDashboardPolicy } from '../../utils/policies';
+import { KIND_SUMMARY, isPlaceholderTerm, cleanTermsText } from '../../data/policySummaries';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { formatINR, formatDateShort, titleCase, policyStatusLabel } from '../../utils/format';
-import { MODULAR_OPTIONS, MODULAR_BENEFITS, isModularPolicy } from '../../data/modularOptions';
+import { MODULAR_OPTIONS, MODULAR_BENEFITS } from '../../data/modularOptions';
 
 export default function PolicyScreen() {
   const navigation = useNavigation<any>();
@@ -37,11 +39,13 @@ export default function PolicyScreen() {
     if (p?.policy.policyNumber) getPolicyTerms(p.policy.policyNumber).then(setTerms).catch(() => setTerms(null));
   }, [p?.policy.policyNumber]);
 
-  const openDoc = async (key: string, label: string) => {
+  // Tap opens the document in the phone's viewer; the share icon sends it on.
+  const openDoc = async (key: string, label: string, share = false) => {
     if (!p) return;
     setBusyDoc(key);
     try {
-      await shareFile(await downloadPolicyDocument(p.policy.policyNumber, key), `${label}-${p.policy.policyNumber}`);
+      const file = await downloadPolicyDocument(p.policy.policyNumber, key);
+      await (share ? shareFile : viewFile)(file, `${label}-${p.policy.policyNumber}`);
     } catch (e: any) {
       Alert.alert(label, e?.response?.status === 404 ? 'This document has not been uploaded for your policy yet.' : e?.message || 'Unable to open this document.');
     } finally {
@@ -53,7 +57,7 @@ export default function PolicyScreen() {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
         <View style={{ padding: Spacing.lg }}>
-          <Text style={styles.title}>Policy Coverage & Limits</Text>
+          <Text style={styles.title}>Policy Coverage</Text>
           <Text style={styles.subtitle}>Policy details are not available yet.</Text>
         </View>
       </SafeAreaView>
@@ -61,12 +65,20 @@ export default function PolicyScreen() {
   }
 
   const utilisedPct = p.coverage.sumInsured ? Math.min(1, p.coverage.utilised / p.coverage.sumInsured) : 0;
-  const docs = p.documents ?? [];
+  const kind = kindOfDashboardPolicy(p);
+  // The server lists policy_copy again as "Policy Terms & Conditions": show each document once.
+  const docKeys = new Set<string>(POLICY_DOCUMENTS.map((d) => d.key));
+  const serverName = (key: string) => (p.documents ?? []).find((d) => d.key === key || d.id === key)?.name as string | undefined;
+  const docs = (p.documents ?? []).filter((d) => !docKeys.has(String(d.key ?? d.id ?? '')));
+  // Per-type summary where the server only has hospitalisation text (OPD, top-up, Modular).
+  const ownSummary = KIND_SUMMARY[kind];
+  const highlights = ownSummary ?? (terms?.highlights ?? []).filter((h) => !isPlaceholderTerm(h));
+  const sections = ownSummary ? [] : (terms?.sections ?? []).map((s) => ({ ...s, content: cleanTermsText(s.content) })).filter((s) => s.content);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <ScreenHero title="Policy Coverage & Limits" subtitle={`Your corporate benefits at ${titleCase(p.policy.corporate)}`} spot="policy" tone="indigo" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
+        <ScreenHero title="Policy Coverage" subtitle={`Your corporate benefits at ${titleCase(p.policy.corporate)}`} spot="policy" tone="indigo" compact style={{ marginHorizontal: 0, marginTop: 0 }} />
 
         {policies.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
@@ -74,7 +86,7 @@ export default function PolicyScreen() {
               const active = x.policy.policyNumber === p.policy.policyNumber;
               return (
                 <TouchableOpacity key={x.policy.policyNumber} style={[styles.tab, active && styles.tabActive]} onPress={() => setSelected(x.policy.policyNumber)}>
-                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{x.policy.productName}</Text>
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{policyDisplayName(x.policy)}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -82,12 +94,13 @@ export default function PolicyScreen() {
         )}
 
         <View style={styles.hero}>
-          <HeroRow label="Product" value={policyNameWithKind(p.policy.productName, p.policy.policyType)} />
+          <HeroRow label="Cover" value={policyDisplayName(p.policy)} />
+          <HeroRow label="Product" value={p.policy.productName} />
           <HeroRow label="Policy No." value={p.policy.policyNumber} mono />
           <HeroRow label="Cover Type" value={p.policy.policyType} />
           <HeroRow label="Insurer" value={p.policy.payer} />
           <HeroRow label="Policy Period" value={`${formatDateShort(p.policy.effectiveFrom)} – ${formatDateShort(p.policy.effectiveTo)}`} />
-          <HeroRow label="Status" value={policyStatusLabel(p.policy.status, p.policy.effectiveTo)} />
+          <HeroRow label="Status" value={policyStatusLabel(p.policy.status)} />
           {p.policy.enrollmentId?.enrollment_id ? <HeroRow label="Enrolment ID" value={p.policy.enrollmentId.enrollment_id} mono /> : null}
         </View>
 
@@ -135,35 +148,45 @@ export default function PolicyScreen() {
             <View style={[styles.sectionIcon, { backgroundColor: Colors.teal }]}><Icon name="file" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Policy Terms & Documents</Text>
-              <Text style={styles.sectionSummary}>{terms?.summary ? 'Plain-language summary, highlights and downloads' : 'Policy copy, claim form and benefit note'}</Text>
+              <Text style={styles.sectionSummary}>{highlights.length ? 'What this policy covers, and its documents' : 'Policy copy, claim form and benefit note'}</Text>
             </View>
           </View>
           <View style={styles.sectionBody}>
-            {terms && (
+            {highlights.length > 0 && (
               <>
-                {terms.highlights.slice(0, termsOpen ? undefined : 3).map((h) => (
+                {highlights.slice(0, termsOpen || ownSummary ? undefined : 3).map((h) => (
                   <View key={h} style={styles.bullet}>
                     <View style={styles.bulletDot} />
                     <Text style={styles.bulletText}>{h}</Text>
                   </View>
                 ))}
-                {termsOpen && terms.sections.map((sec) => (
+                {termsOpen && sections.map((sec) => (
                   <View key={sec.title} style={{ marginTop: Spacing.sm }}>
                     <Text style={styles.termsTitle}>{sec.title}</Text>
                     <Text style={styles.termsText}>{sec.content}</Text>
                   </View>
                 ))}
-                <TouchableOpacity onPress={() => setTermsOpen((v) => !v)} style={{ marginVertical: Spacing.sm }}>
-                  <Text style={styles.docName}>{termsOpen ? 'Show less' : 'Read full terms'}</Text>
-                </TouchableOpacity>
+                {(sections.length > 0 || (!ownSummary && highlights.length > 3)) && (
+                  <TouchableOpacity onPress={() => setTermsOpen((v) => !v)} style={{ marginVertical: Spacing.sm }}>
+                    <Text style={styles.docName}>{termsOpen ? 'Show less' : 'Read full terms'}</Text>
+                  </TouchableOpacity>
+                )}
               </>
             )}
-            {POLICY_DOCUMENTS.map((d) => (
-              <TouchableOpacity key={d.key} style={styles.docRow} onPress={() => openDoc(d.key, d.label)} disabled={!!busyDoc}>
-                {busyDoc === d.key ? <ActivityIndicator size="small" color={Colors.accent} /> : <Icon name="download" size={18} color={Colors.accent} />}
-                <Text style={styles.docName}>{d.label}</Text>
-              </TouchableOpacity>
-            ))}
+            {POLICY_DOCUMENTS.map((d) => {
+              const label = d.key === 'policy_copy' && serverName(d.key) ? `${d.label} (${serverName(d.key)})` : d.label;
+              return (
+                <View key={d.key} style={styles.docRow}>
+                  <TouchableOpacity style={styles.docOpen} onPress={() => openDoc(d.key, d.label)} disabled={!!busyDoc} accessibilityRole="button" accessibilityLabel={`Open ${label}`}>
+                    {busyDoc === d.key ? <ActivityIndicator size="small" color={Colors.accent} /> : <Icon name="file" size={18} color={Colors.accent} />}
+                    <Text style={styles.docName}>{label}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => openDoc(d.key, d.label, true)} disabled={!!busyDoc} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Share ${label}`}>
+                    <Icon name="download" size={18} color={Colors.textTertiary} />
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
             {docs.map((d, i) => {
               const url = String(d.url || d.file || '');
               if (!url) return null;
@@ -177,7 +200,7 @@ export default function PolicyScreen() {
           </View>
         </View>
 
-        {isModularPolicy(p.policy.productName, p.policy.policyType) && (
+        {kind === 'modular' && (
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <View style={[styles.sectionIcon, { backgroundColor: Colors.gold }]}><Icon name="card" size={20} color={Colors.white} /></View>
@@ -216,8 +239,9 @@ export default function PolicyScreen() {
                       <Text style={styles.tableBenefit}>{b.benefit}</Text>
                       {!!b.note && <Text style={styles.tableNote}>{b.note}</Text>}
                     </View>
+                    {/* Benefits not in an option show as 0, not "Nil" (client UAT). */}
                     {b.values.map((v, j) => (
-                      <Text key={j} style={[styles.tableCell, styles.tableValue, MODULAR_OPTIONS[j] === myNumeral && styles.tableMine, v === 'Nil' && { color: Colors.textTertiary }, v === '—' && { color: Colors.border }]}>{v}</Text>
+                      <Text key={j} style={[styles.tableCell, styles.tableValue, MODULAR_OPTIONS[j] === myNumeral && styles.tableMine, v === 'Nil' && { color: Colors.textTertiary }, v === '—' && { color: Colors.border }]}>{v === 'Nil' ? '0' : v}</Text>
                     ))}
                   </View>
                 ))}
@@ -230,7 +254,7 @@ export default function PolicyScreen() {
           <View style={styles.sectionIcon}><Icon name="shield" size={20} color={Colors.primary} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.sectionTitle}>Need help with this policy?</Text>
-            <Text style={styles.sectionSummary}>See who to contact at your broker and TPA</Text>
+            <Text style={styles.sectionSummary}>See who to contact at your broker</Text>
           </View>
           <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
         </TouchableOpacity>
@@ -296,6 +320,7 @@ const styles = StyleSheet.create({
   termsTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, marginBottom: 2 },
   termsText: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 18 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
+  docOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.accent },
   escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   tableRow: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderBottomColor: Colors.divider },

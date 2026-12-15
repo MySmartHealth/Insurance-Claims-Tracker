@@ -6,11 +6,9 @@ import {
   ClaimIntimationPayload,
   Dashboard,
   DownloadItem,
-  EcardInfo,
   MemberProfile,
   Paginated,
   PolicyEscalation,
-  Beneficiary,
 } from '../types/api';
 
 // ─── Login helpers ────────────────────────────────────────
@@ -29,11 +27,6 @@ export const getProfile = async () => (await api.get<MemberProfile>('/api/v2/mem
 export const updateProfile = async (patch: Partial<Pick<MemberProfile, 'EmailId' | 'MobileNumber' | 'Address' | 'Pincode' | 'State' | 'Country'>>) =>
   (await api.patch<MemberProfile>('/api/v2/member/profile/', patch)).data;
 
-export const getDependents = async (): Promise<Beneficiary[]> => {
-  const { data } = await api.get('/api/v2/member/dependents/');
-  return Array.isArray(data) ? data : data?.results ?? [];
-};
-
 export const getClaims = async (page = 1, search?: string) =>
   (await api.get<Paginated<ApiClaim>>('/api/v2/member/claims/', { params: { page, page_size: 50, ...(search ? { search } : {}) } })).data;
 
@@ -47,14 +40,14 @@ export interface HospitalQuery {
   search?: string;
   city?: string;
   state?: string;
+  /** That pincode's hospitals first, then nearby pincodes (not in the API guide; the web portal uses it). */
+  pincode?: string;
   page?: number;
+  page_size?: number;
 }
 
 export const searchHospitals = async (q: HospitalQuery) =>
   (await api.get<Paginated<ApiHospital>>('/api/v2/member/hospitals/', { params: q })).data;
-
-export const getEcard = async (policyNo?: string) =>
-  (await api.get<EcardInfo>('/api/v2/member/ecard/', { params: policyNo ? { policy_no: policyNo } : {} })).data;
 
 // E-card download (§6.6): the server may return a PDF, a URL or base64 JSON;
 // 424 when the insurer/TPA is unavailable.
@@ -140,8 +133,13 @@ export const POLICY_DOCUMENTS = [
   { key: 'escalation_matrix', label: 'Escalation matrix' },
 ] as const;
 
-export const downloadPolicyDocument = async (policyNo: string, docKey: string) => {
-  const res = await api.get(`/api/v2/member/policies/${encodeURIComponent(policyNo)}/documents/${docKey}/`, { responseType: 'arraybuffer', timeout: 60000 });
+export const downloadPolicyDocument = (policyNo: string, docKey: string) =>
+  downloadMemberFile(`/api/v2/member/policies/${encodeURIComponent(policyNo)}/documents/${docKey}/`);
+
+// Any document served by the member API (path or absolute URL on the API host). These
+// need the member's token, so they can't be handed to the browser.
+export const downloadMemberFile = async (pathOrUrl: string) => {
+  const res = await api.get(pathOrUrl, { responseType: 'arraybuffer', timeout: 60000 });
   const type = String(res.headers['content-type'] ?? '');
   if (/json/i.test(type)) {
     const j = JSON.parse(decode(res.data as ArrayBuffer));
@@ -149,24 +147,6 @@ export const downloadPolicyDocument = async (policyNo: string, docKey: string) =
     throw new Error(j.error || j.detail || 'This document is not uploaded yet.');
   }
   return { kind: 'bytes' as const, bytes: res.data as ArrayBuffer, contentType: type || 'application/pdf' };
-};
-
-// ─── Dependants (life-event request, approved by HR) ───────
-
-export type LifeEvent = 'marriage' | 'newborn' | 'adoption' | 'other';
-
-export interface DependantRequest {
-  event_type: LifeEvent;
-  event_date: string; // YYYY-MM-DD
-  InsuredName: string;
-  RELATIONTXT: string; // SPOUSE | SON | DAUGHTER | FATHER | MOTHER ...
-  DOB: string;
-  Gender: 'MALE' | 'FEMALE';
-}
-
-export const submitDependantRequest = async (req: DependantRequest) => {
-  const res = await api.post('/api/v2/member/dependents/', req);
-  return { pendingApproval: res.status === 202, ...(res.data || {}) } as { pendingApproval: boolean; request_id?: string; status?: string };
 };
 
 // ─── Care concierge ────────────────────────────────────────
@@ -184,24 +164,6 @@ export const relationLabel = (rel: string | undefined) => {
   const r = (rel || '').toUpperCase();
   if (!r || r === 'EMPLOYEE' || r === 'SELF') return 'Self';
   return r.charAt(0) + r.slice(1).toLowerCase();
-};
-
-export const isHealthPolicy = (productName: string, policyType: string) =>
-  /activ health|ghi|mediclaim|health/i.test(productName + ' ' + policyType) && !/opd|gpa/i.test(productName);
-
-export const isOpdPolicy = (productName: string) => /opd/i.test(productName);
-
-export const policyKindLabel = (productName: string, policyType: string) => {
-  if (isOpdPolicy(productName)) return 'OPD';
-  if (/gpa|accident/i.test(productName + policyType)) return 'Personal Accident';
-  if (/modular/i.test(productName + policyType)) return 'Top-up / Modular';
-  return 'Health Insurance';
-};
-
-/** "Group Activ Health · Health Insurance", but just "OPD" when the product is already named after its kind. */
-export const policyNameWithKind = (productName: string, policyType: string, sep = ' · ') => {
-  const kind = policyKindLabel(productName, policyType);
-  return productName.trim().toLowerCase() === kind.toLowerCase() ? productName : `${productName}${sep}${kind}`;
 };
 
 // Benefits portfolio: per policy, the member's own Modular option and its modules

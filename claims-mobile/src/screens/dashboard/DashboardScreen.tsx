@@ -4,14 +4,15 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { getDashboard, relationLabel, policyKindLabel, policyNameWithKind, getEnrollmentStatus } from '../../services/member';
+import { getDashboard, relationLabel, getEnrollmentStatus } from '../../services/member';
+import { policyDisplayName, kindOfDashboardPolicy } from '../../utils/policies';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon, { IconName } from '../../components/Icon';
 import { HeroFamilyShield, HeroBlobs, IconBadge, BadgeTone } from '../../components/Illustrations';
 import GlassCard from '../../components/GlassCard';
 import { TileArt } from '../../components/Spots';
-import { formatINR, formatDateShort, initials, titleCase, isPolicyEnded, policyStatusLabel } from '../../utils/format';
+import { formatINR, formatDateShort, initials, titleCase, policyStatusLabel } from '../../utils/format';
 import { BRAND } from '../../config/brand';
 import { openWellnessApp } from '../wellness/WellnessScreen';
 
@@ -56,28 +57,26 @@ export default function DashboardScreen() {
   const family = main?.beneficiaries ?? [];
   const dependants = Math.max(family.length - 1, 0);
   const balancePct = main?.coverage?.sumInsured ? Math.max(0, Math.min(1, main.coverage.balanceSumInsured / main.coverage.sumInsured)) : 1;
-  const firstName = titleCase(member?.name || '').split(' ')[0];
-  const mainStatus = main ? policyStatusLabel(main.policy.status, main.policy.effectiveTo) : 'Active';
+  // Full name, the same as on the e-card (client UAT).
+  const fullName = titleCase(member?.name || '');
+  const mainStatus = main ? policyStatusLabel(main.policy.status) : 'Active';
   const allPolicies = dashboard?.policies ?? [];
-  const activeCount = allPolicies.filter((p) => !isPolicyEnded(p.policy.effectiveTo)).length;
-  const policyCountText = activeCount || !allPolicies.length
-    ? `${activeCount} active polic${activeCount === 1 ? 'y' : 'ies'}`
-    : `${allPolicies.length} polic${allPolicies.length === 1 ? 'y' : 'ies'} · cover period ended`;
+  const policyCountText = `${allPolicies.length} active polic${allPolicies.length === 1 ? 'y' : 'ies'}`;
 
   const services: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void; tint: string; art: 'card' | 'hospital' | 'claim' | 'track' }[] = [
-    { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, art: 'card' },
+    { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Show it at the hospital for cashless', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, art: 'card' },
     { icon: 'hospital', tone: 'sapphire', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals'), tint: '#EAF2FC', art: 'hospital' },
-    { icon: 'plus', tone: 'rose', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim'), tint: Colors.softRose, art: 'claim' },
+    // Claims go to Way2Wealth first, as on the web portal; cashless needs no claim in the app.
+    { icon: 'plus', tone: 'rose', title: 'Make a Claim', subtitle: 'Paid yourself? Send bills to Way2Wealth', onPress: () => navigation.navigate('ReimbursementClaim'), tint: Colors.softRose, art: 'claim' },
     { icon: 'pulse', tone: 'teal', title: 'Track Claims', subtitle: totalClaims ? `${totalClaims} insurer claim${totalClaims === 1 ? '' : 's'} · ${paidClaims} settled` : 'Status of every claim', onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight, art: 'track' },
   ];
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
-    ...(features.enrollment === false ? [] : [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') }]),
-    { icon: 'file', tone: 'rose', title: 'Claim reimbursement', subtitle: 'Paid yourself? Send bills to your broker', onPress: () => navigation.navigate('ReimbursementClaim') },
-    { icon: 'download', tone: 'rose', title: 'Submit claim documents', subtitle: 'Bills, discharge summary, prescriptions', onPress: () => navigation.navigate('ClaimDocuments') },
-    { icon: 'shield', tone: 'violet', title: 'Policy Coverage & Sub-limits', subtitle: 'Sum insured, members, documents & terms', onPress: () => navigation.navigate('Policy') },
+    // Only while the enrolment window is open (client UAT): outside it there is nothing to do there.
+    ...(enrolOpen ? [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') }] : []),
+    { icon: 'shield', tone: 'violet', title: 'Policy coverage & documents', subtitle: 'Sum insured, members, terms and policy copy', onPress: () => navigation.navigate('Policy') },
     { icon: 'pulse', tone: 'teal', title: 'Wellness & OPD benefits', subtitle: 'Doctor consults, lab tests, pharmacy', onPress: openWellnessApp },
-    { icon: 'users', tone: 'sapphire', title: 'Communication & Escalation', subtitle: 'Your broker and TPA contacts', onPress: () => navigation.navigate('Escalation') },
+    { icon: 'users', tone: 'sapphire', title: 'Communication & Escalation', subtitle: 'Who to contact at your broker', onPress: () => navigation.navigate('Escalation') },
     { icon: 'file', tone: 'gold', title: 'Downloads & forms', subtitle: 'Policy guides and reimbursement forms', onPress: () => navigation.navigate('Downloads') },
     { icon: 'search', tone: 'gold', title: 'Help & FAQ', subtitle: 'Quick answers and the Care Concierge', onPress: () => navigation.navigate('Help') },
   ];
@@ -94,7 +93,7 @@ export default function DashboardScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.corporate} numberOfLines={1}>{member?.entityName?.toUpperCase() || BRAND.appName.toUpperCase()}</Text>
               <Text style={styles.greeting}>{greeting()},</Text>
-              <Text style={styles.hello}>{firstName || 'there'}</Text>
+              <Text style={styles.hello} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{fullName || 'there'}</Text>
             </View>
             <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('Help')} accessibilityLabel="Help and support">
               <Icon name="help" size={20} color={Colors.white} />
@@ -116,7 +115,7 @@ export default function DashboardScreen() {
             <GlassCard tone="dark" style={styles.policyCard} contentStyle={styles.policyInner}>
               <View style={styles.policyHead}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.policyLabel}>{policyNameWithKind(main.policy.productName, main.policy.policyType).toUpperCase()}</Text>
+                  <Text style={styles.policyLabel}>{policyDisplayName(main.policy).toUpperCase()}</Text>
                   <Text style={styles.policyNumber}>{main.policy.policyNumber}</Text>
                 </View>
                 <View style={[styles.activePill, mainStatus !== 'Active' && styles.inactivePill]}>
@@ -154,13 +153,13 @@ export default function DashboardScreen() {
         {others.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.otherRow} style={{ flexGrow: 0 }}>
             {others.map((p) => {
-              const kind = policyKindLabel(p.policy.productName, p.policy.policyType);
-              const bg = /OPD/.test(kind) ? Colors.rose : /Accident/.test(kind) ? Colors.sapphire : /Top-up/.test(kind) ? Colors.primary : Colors.navy;
+              const k = kindOfDashboardPolicy(p);
+              const bg = k === 'opd' ? Colors.rose : k === 'topup' ? Colors.sapphire : k === 'modular' ? Colors.primary : Colors.navy;
               return (
                 <TouchableOpacity key={p.policy.policyNumber} style={[styles.otherCard, { backgroundColor: bg }]} onPress={() => navigation.navigate('Policy')} activeOpacity={0.85}>
                   <View style={styles.otherGlow} />
-                  <Text style={styles.otherKind}>{kind.toUpperCase()}</Text>
-                  <Text style={styles.otherName} numberOfLines={1}>{p.policy.productName.trim().toLowerCase() === kind.toLowerCase() ? titleCase(p.policy.payer || '') || p.policy.productName : p.policy.productName}</Text>
+                  <Text style={styles.otherKind}>{policyDisplayName(p.policy).toUpperCase()}</Text>
+                  <Text style={styles.otherName} numberOfLines={1}>{titleCase(p.policy.payer || '') || p.policy.productName}</Text>
                   <Text style={styles.otherSum}>{formatINR(p.coverage.sumInsured)}</Text>
                   <Text style={styles.otherMeta}>Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
                 </TouchableOpacity>
@@ -213,12 +212,8 @@ export default function DashboardScreen() {
                 <Text style={styles.chipMeta}>{relationLabel(m.RELATIONTXT)}{m.Age ? ` • ${m.Age}y` : ''}</Text>
               </View>
             ))}
-            <TouchableOpacity style={[styles.chip, styles.chipAdd]} onPress={() => navigation.navigate('DependantRequest')}>
-              <View style={[styles.chipAvatar, { backgroundColor: Colors.rose }]}><Icon name="plus" size={16} color={Colors.white} strokeWidth={2.4} /></View>
-              <Text style={styles.chipName}>Add</Text>
-              <Text style={styles.chipMeta}>Spouse, child…</Text>
-            </TouchableOpacity>
           </ScrollView>
+          <Text style={styles.familyNote}>{enrolOpen ? 'To add family, complete Online enrolment before it closes.' : 'Family can be added during Online enrolment. Outside the enrolment window, contact your HR.'}</Text>
         </View>
 
         {/* ── More ── */}
@@ -300,11 +295,11 @@ const styles = StyleSheet.create({
   tileSub: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 16 },
   familyCard: { marginHorizontal: Spacing.lg, marginTop: Spacing.base, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   familyHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
+  familyNote: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 17, marginTop: Spacing.sm },
   familyTitle: { flex: 1, fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
   link: { color: Colors.accent, fontWeight: '700', fontSize: Typography.sm },
   chips: { gap: Spacing.sm },
   chip: { borderRadius: Radius.md, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, minWidth: 112, alignItems: 'flex-start' },
-  chipAdd: { backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.border, borderStyle: 'dashed' },
   chipAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
   chipAvatarText: { color: Colors.gold, fontSize: 11, fontWeight: '800' },
   chipName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },

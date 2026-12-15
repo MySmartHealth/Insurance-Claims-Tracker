@@ -18,7 +18,6 @@ import DashboardScreen from '../screens/dashboard/DashboardScreen';
 import ECardsScreen from '../screens/ecards/ECardsScreen';
 import ClaimsListScreen from '../screens/claims/ClaimsListScreen';
 import ClaimDetailScreen from '../screens/claims/ClaimDetailScreen';
-import NewClaimScreen from '../screens/claims/NewClaimScreen';
 import ClaimDocumentsScreen from '../screens/claims/ClaimDocumentsScreen';
 import ReimbursementClaimScreen from '../screens/claims/ReimbursementClaimScreen';
 import HospitalsScreen from '../screens/hospitals/HospitalsScreen';
@@ -27,7 +26,6 @@ import WellnessScreen, { openWellnessApp } from '../screens/wellness/WellnessScr
 import EscalationScreen from '../screens/support/EscalationScreen';
 import HelpScreen from '../screens/support/HelpScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
-import DependantRequestScreen from '../screens/profile/DependantRequestScreen';
 import EnrollmentScreen from '../screens/enrollment/EnrollmentScreen';
 
 export type RootStackParamList = {
@@ -40,12 +38,10 @@ export type RootStackParamList = {
   Downloads: undefined;
   ClaimDetail: { claim: any; kind: 'claim' | 'intimation' | 'reimbursement' };
   ReimbursementClaim: { policyNumber?: string } | undefined;
-  NewClaim: { policyNumber?: string } | undefined;
   ClaimDocuments: { claim?: any; policyNumber?: string } | undefined;
   Escalation: undefined;
   Help: undefined;
   Profile: undefined;
-  DependantRequest: undefined;
   Enrollment: undefined;
 };
 
@@ -148,13 +144,11 @@ export default function Navigation() {
             <Stack.Screen name="ClaimDetail" component={ClaimDetailScreen} />
             <Stack.Screen name="TpaClaim" component={TpaClaimScreen} />
             <Stack.Screen name="Downloads" component={DownloadsScreen} />
-            <Stack.Screen name="NewClaim" component={NewClaimScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="ClaimDocuments" component={ClaimDocumentsScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="ReimbursementClaim" component={ReimbursementClaimScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="Escalation" component={EscalationScreen} />
             <Stack.Screen name="Help" component={HelpScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
-            <Stack.Screen name="DependantRequest" component={DependantRequestScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="Enrollment" component={EnrollmentScreen} />
           </>
         ) : (

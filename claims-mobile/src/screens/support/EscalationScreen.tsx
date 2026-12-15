@@ -10,31 +10,56 @@ import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { BRAND } from '../../config/brand';
+import { isHiddenPolicy, policyDisplayName, sortPolicies } from '../../utils/policies';
+
+const sameContacts = (a: EscalationContact[], b: EscalationContact[]) =>
+  a.length === b.length && a.every((c, i) => c.name === b[i].name && c.phone === b[i].phone && c.email === b[i].email);
 
 export default function EscalationScreen() {
   const navigation = useNavigation<any>();
   const [items, setItems] = useState<PolicyEscalation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shared =
+    items && items.length > 1 && items.every((p) => sameContacts(p.brokerContacts, items[0].brokerContacts) && sameContacts(p.hrContacts ?? [], items[0].hrContacts ?? []))
+      ? { broker: items[0].brokerContacts, hr: items[0].hrContacts ?? [] }
+      : null;
 
   useEffect(() => {
-    getEscalation().then(setItems).catch((e) => setError(apiErrorMessage(e, 'Unable to load escalation matrix.')));
+    getEscalation()
+      .then((list) => setItems(sortPolicies(list.filter((p) => !isHiddenPolicy(p)), (p) => p)))
+      .catch((e) => setError(apiErrorMessage(e, 'Unable to load escalation matrix.')));
   }, []);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <ScreenHero title="Communication & Escalation" subtitle="Your contact person for each policy" spot="support" tone="sapphire" compact onBack={() => navigation.goBack()} />
+      <ScreenHero title="Communication & Escalation" subtitle="Who to contact about your cover and claims" spot="support" tone="sapphire" compact onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!items && !error && <ActivityIndicator color={Colors.primary} style={{ marginTop: Spacing.xl }} />}
         {error && <Text style={styles.error}>{error}</Text>}
-        {items?.map((p) => (
-          <View key={p.policyNo} style={styles.card}>
-            <Text style={styles.kicker}>{p.productName.toUpperCase()} · {p.policyType.toUpperCase()}</Text>
-            <Text style={styles.policyNo}>{p.policyNo}</Text>
-            {p.brokerContacts.length > 0 && <Group title="Broker (Way2Wealth)" contacts={p.brokerContacts} />}
-            {p.tpaContacts.length > 0 && <Group title="TPA / Insurer" contacts={p.tpaContacts} />}
-            {!p.brokerContacts.length && !p.tpaContacts.length && <Text style={styles.none}>No contacts published for this policy yet.</Text>}
+        {/* Usually every policy has the same broker and HR contacts: show them once, not on each policy card. */}
+        {shared && (
+          <View style={styles.card}>
+            <Text style={styles.kicker}>FOR ALL YOUR POLICIES</Text>
+            <Text style={styles.covers}>{items!.map((p) => policyDisplayName(p)).join(' · ')}</Text>
+            {shared.hr.length > 0 && <Group title="Your HR" contacts={shared.hr} />}
+            {shared.broker.length > 0 && <Group title="Broker (Way2Wealth)" contacts={shared.broker} />}
           </View>
-        ))}
+        )}
+        {items?.map((p) => {
+          const hr = shared ? [] : p.hrContacts ?? [];
+          const broker = shared ? [] : p.brokerContacts;
+          if (shared && !p.tpaContacts.length) return null;
+          return (
+            <View key={p.policyNo} style={styles.card}>
+              <Text style={styles.kicker}>{policyDisplayName(p).toUpperCase()}</Text>
+              <Text style={styles.policyNo}>{p.policyNo}</Text>
+              {hr.length > 0 && <Group title="Your HR" contacts={hr} />}
+              {broker.length > 0 && <Group title="Broker (Way2Wealth)" contacts={broker} />}
+              {p.tpaContacts.length > 0 && <Group title="TPA / Insurer" contacts={p.tpaContacts} />}
+              {!hr.length && !broker.length && !p.tpaContacts.length && <Text style={styles.none}>No contacts published for this policy yet.</Text>}
+            </View>
+          );
+        })}
         {items && !items.length && <Text style={styles.none}>No escalation contacts available.</Text>}
         <View style={styles.helpline}>
           <Text style={styles.helplineTitle}>General helpdesk</Text>
@@ -79,6 +104,7 @@ const styles = StyleSheet.create({
   error: { color: Colors.error, marginTop: Spacing.base },
   card: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, marginTop: Spacing.md, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   kicker: { fontSize: 10.5, fontWeight: '700', color: Colors.accent, letterSpacing: 0.8 },
+  covers: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary, marginTop: 2, marginBottom: Spacing.sm },
   policyNo: { fontSize: Typography.sm, fontWeight: '700', color: Colors.textPrimary, fontFamily: 'monospace', marginTop: 2, marginBottom: Spacing.sm },
   group: { marginTop: Spacing.sm },
   groupTitle: { fontSize: Typography.xs, fontWeight: '700', color: Colors.teal, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: Spacing.sm },

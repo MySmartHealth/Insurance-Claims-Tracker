@@ -3,15 +3,16 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share, Alert } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
-import { downloadEcard, relationLabel, policyNameWithKind } from '../../services/member';
+import { downloadEcard, relationLabel } from '../../services/member';
+import { policyDisplayName, kindOfDashboardPolicy, showsCashlessNote } from '../../utils/policies';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import Button from '../../components/Button';
 import ScreenHero from '../../components/ScreenHero';
 import { CardPattern } from '../../components/Spots';
-import { formatDateShort, titleCase, isPolicyEnded } from '../../utils/format';
-import { shareFile } from '../../utils/files';
+import { formatDateShort, titleCase } from '../../utils/format';
+import { viewFile } from '../../utils/files';
 
 export default function ECardsScreen() {
   const dashboard = useAuthStore((s) => s.dashboard);
@@ -24,7 +25,6 @@ export default function ECardsScreen() {
   const member = members.find((m) => m.id === memberId) ?? members[0];
   const [downloading, setDownloading] = useState(false);
 
-  const ended = !!policy && !!member && isPolicyEnded(member.ValidTo || policy.policy.effectiveTo);
 
   const qrValue = useMemo(
     () => (member && policy ? JSON.stringify({ card: member.CardNo, uhid: member.UHID, policy: policy.policy.policyNumber, name: member.InsuredName }) : ''),
@@ -48,7 +48,7 @@ export default function ECardsScreen() {
       message:
         `${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})\n` +
         `UHID: ${member.UHID}\nCard No: ${member.CardNo}\n` +
-        `Policy: ${policy.policy.policyNumber} (${policy.policy.productName})\n` +
+        `Policy: ${policyDisplayName(policy.policy)} (${policy.policy.productName}), ${policy.policy.policyNumber}\n` +
         `Insurer: ${member.InsuranceCo || policy.policy.payer}\n` +
         `Valid: ${formatDateShort(member.ValidFrom)} – ${formatDateShort(member.ValidTo)}`,
     });
@@ -58,7 +58,7 @@ export default function ECardsScreen() {
     try {
       const m = member as any;
       const file = await downloadEcard(policy.policy.policyNumber, m.MemberID || member.UHID || member.CardNo, member.CardNo || policy.policy.policyNumber);
-      await shareFile(file, `ecard-${member.UHID || member.id}`);
+      await viewFile(file, `ecard-${member.UHID || member.id}`);
     } catch (error: any) {
       Alert.alert(
         'E-card PDF unavailable',
@@ -80,7 +80,7 @@ export default function ECardsScreen() {
             const active = p.policy.policyNumber === policy.policy.policyNumber;
             return (
               <TouchableOpacity key={p.policy.policyNumber} style={[styles.tabSmall, active && styles.tabSmallActive]} onPress={() => { setPolicyNo(p.policy.policyNumber); setMemberId(undefined); }}>
-                <Text style={[styles.tabSmallText, active && styles.tabSmallTextActive]}>{p.policy.productName}</Text>
+                <Text style={[styles.tabSmallText, active && styles.tabSmallTextActive]}>{policyDisplayName(p.policy)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -99,18 +99,13 @@ export default function ECardsScreen() {
       </ScrollView>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        {ended && (
-          <View style={styles.expired} accessibilityRole="alert">
-            <Icon name="shield" size={16} color={Colors.rose} />
-            <Text style={styles.expiredText}>This cover has ended. Hospitals won't accept this card for cashless treatment; ask HR for your current policy.</Text>
-          </View>
-        )}
-        <View style={[styles.card, ended && styles.cardEnded]}>
+        <View style={styles.card}>
           <View style={StyleSheet.absoluteFill} pointerEvents="none"><CardPattern /></View>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.insurer}>{(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
-              <Text style={styles.tpa}>{policyNameWithKind(policy.policy.productName, policy.policy.policyType)}</Text>
+              <Text style={styles.tpa}>{policyDisplayName(policy.policy)}</Text>
+              <Text style={styles.product}>{policy.policy.productName}</Text>
             </View>
             <View style={styles.qr}>
               <QRCode value={qrValue || ' '} size={58} backgroundColor="#FFFFFF" color={Colors.navyDark} />
@@ -130,16 +125,18 @@ export default function ECardsScreen() {
           <View style={styles.cardDivider} />
           <View style={styles.row}>
             <Field label="CARD / POLICY NO." value={member.CardNo || policy.policy.policyNumber} mono small />
-            <Field label={ended ? "EXPIRED ON" : "VALID TILL"} value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
+            <Field label="VALID TILL" value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
           </View>
         </View>
 
         <Button label="Download E-Card (PDF)" onPress={downloadPdf} loading={downloading} style={{ marginTop: Spacing.lg }} />
         <Button label="Share card details" onPress={shareText} variant="outline" style={{ marginTop: Spacing.sm }} />
-        <View style={styles.note}>
-          <Icon name="hospital" size={16} color={Colors.textTertiary} />
-          <Text style={styles.noteText}>Show this card (or the QR) with a photo ID at the hospital's insurance desk for cashless admission.</Text>
-        </View>
+        {showsCashlessNote(kindOfDashboardPolicy(policy)) && (
+          <View style={styles.note}>
+            <Icon name="hospital" size={16} color={Colors.textTertiary} />
+            <Text style={styles.noteText}>Show this card (or the QR) with a photo ID at the hospital's insurance desk for cashless admission.</Text>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -173,13 +170,11 @@ const styles = StyleSheet.create({
   tabSmallText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary },
   tabSmallTextActive: { color: '#8A6D2A' },
   body: { paddingHorizontal: Spacing.lg, paddingBottom: 110 },
-  expired: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', backgroundColor: Colors.softRose, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md },
-  expiredText: { flex: 1, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', lineHeight: 19 },
-  cardEnded: { opacity: 0.72 },
   card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, overflow: 'hidden', ...Shadow.lg },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   insurer: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },
   tpa: { color: Colors.white, fontSize: Typography.base, fontWeight: '700', marginTop: 2 },
+  product: { color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, marginTop: 2 },
   qr: { backgroundColor: Colors.white, padding: 6, borderRadius: Radius.sm },
   cardDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: Spacing.base },
   row: { flexDirection: 'row', gap: Spacing.base },

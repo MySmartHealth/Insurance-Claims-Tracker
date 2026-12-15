@@ -19,12 +19,12 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "What's the difference between cashless and reimbursement?",
-    a: 'Cashless means the insurer settles the bill directly with a network hospital. You get pre-authorisation before or at admission and pay little or nothing upfront. Reimbursement means you pay the hospital yourself and claim the amount back by submitting bills and documents.',
+    a: 'Cashless means the insurer settles the bill directly with a network hospital: show your e-card at the hospital insurance desk and the hospital asks the insurer for approval. You don\'t need to file anything in the app. Reimbursement means you pay the hospital yourself and claim the amount back by sending your bills and documents to Way2Wealth.',
     tags: ['claim', 'cashless', 'reimbursement'],
   },
   {
     q: 'How do I file a claim?',
-    a: 'Go to Claims → Intimate Claim. Choose the policy and member, pick cashless or reimbursement, enter the hospital, illness, dates and amount. If you have already paid the hospital, use Claims → Claim reimbursement instead: choose the patient, enter the treatment details and attach your bills (PDF or photos), and your broker files the claim with the insurer.',
+    a: 'For cashless treatment at a network hospital, no claim is needed: show your e-card at the insurance desk. If you paid the hospital yourself, open Claims → New Claim (or Make a Claim on Home): choose the patient, enter the treatment details and attach your bills (PDF or photos). Way2Wealth checks them and files the claim with the insurer.',
     tags: ['claim'],
   },
   {
@@ -59,8 +59,8 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: 'How do I add or change a dependant?',
-    a: "Open Profile → Family & enrolled members → Request a change. Choose the life event (marriage, newborn, adoption or other), add the member's details and submit. HR reviews the request; the member appears on your policy after approval.",
-    tags: ['dependant', 'family', 'profile'],
+    a: 'Family members are added during Online enrolment, while your employer\'s enrolment window is open (Home shows a banner when it is). Outside the window, contact your HR team.',
+    tags: ['dependant', 'family', 'enrolment'],
   },
   {
     q: 'My email or mobile is wrong. How do I update it?',
@@ -69,7 +69,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: 'Who do I contact for urgent help?',
-    a: 'Open Communication & Escalation from Home (bell icon) or the Policy tab. It lists your broker and TPA contacts for each policy, with email and phone.',
+    a: 'Open Communication & Escalation from Home or the Policy tab. It lists your contacts at the broker, with email and phone.',
     tags: ['help', 'escalation', 'contact'],
   },
 ];

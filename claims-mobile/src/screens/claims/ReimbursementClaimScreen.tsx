@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -27,6 +27,10 @@ import {
 import { formatINR, formatDateShort, titleCase, todayISO } from '../../utils/format';
 import { openDocument } from '../../utils/links';
 import { useAuthStore } from '../../store/useAuthStore';
+import { isHiddenPolicy, policyDisplayName, sortPolicies } from '../../utils/policies';
+
+// The options API names policies by product; match them to the dashboard's types.
+const named = (p: { name: string }) => ({ productName: p.name });
 
 const STEPS = ['Patient', 'Treatment', 'Documents', 'Review'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -181,7 +185,7 @@ export default function ReimbursementClaimScreen() {
     [navigation, hasEntries, files]
   );
 
-  const policies = options?.policies ?? [];
+  const policies = useMemo(() => sortPolicies((options?.policies ?? []).filter((p) => !isHiddenPolicy(named(p))), named), [options]);
   const policy = policies.find((p) => p.policy_number === policyNo) ?? policies[0];
   const patients = policy?.patients ?? [];
   const patient = patients.find((p) => p.id === patientId) ?? patients.find((p) => p.is_self) ?? patients[0];
@@ -373,11 +377,10 @@ export default function ReimbursementClaimScreen() {
                     return (
                       <TouchableOpacity key={p.policy_number} style={[styles.optionCard, active && styles.optionCardActive]} onPress={() => choosePolicy(p.policy_number)}>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.optionTitle}>{p.name}</Text>
+                          <Text style={styles.optionTitle}>{policyDisplayName(named(p))}</Text>
                           <Text style={styles.optionSub}>
-                            {p.policy_number}
+                            {p.name} · {p.policy_number}
                             {p.modular?.option ? ` · Option: ${p.modular.option}` : ''}
-                            {!p.is_active && p.valid_to ? ` · Ended ${formatDateShort(p.valid_to)}` : ''}
                           </Text>
                         </View>
                         <View style={[styles.radio, active && styles.radioActive]}>{active && <View style={styles.radioDot} />}</View>
@@ -514,7 +517,7 @@ export default function ReimbursementClaimScreen() {
               <Text style={styles.stepTitle}>Review & send</Text>
               <Text style={styles.stepSubtitle}>Your broker files this claim with {(policy.payer || policy.insurer || 'the insurer').replace(/\.+$/, '')}.</Text>
               <View style={styles.reviewCard}>
-                <Row label="Policy" value={`${policy.name} · ${policy.policy_number}`} />
+                <Row label="Policy" value={`${policyDisplayName(named(policy))} · ${policy.policy_number}`} />
                 <Row label="Patient" value={`${titleCase(patient.name)} (${patient.relation})`} />
                 {!!benefitLabel && <Row label="Claim for" value={benefitLabel} />}
                 <Row label="Hospital / clinic" value={hospital.trim()} />

@@ -19,11 +19,12 @@ export const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** A policy whose end date has passed is no longer in force, whatever its server status says. */
-export const isPolicyEnded = (effectiveTo?: string | null) => !!effectiveTo && /^\d{4}-\d{2}-\d{2}/.test(effectiveTo) && effectiveTo.slice(0, 10) < todayISO();
-
-export const policyStatusLabel = (status: string | null | undefined, effectiveTo?: string | null) =>
-  isPolicyEnded(effectiveTo) ? 'Expired' : status || 'Active';
+/**
+ * The status shown for a policy is the server's, as on the web portal. Cover stays active
+ * after the end date until HR loads the renewed policy, so the app never marks it expired
+ * from the date alone (client UAT).
+ */
+export const policyStatusLabel = (status: string | null | undefined) => status || 'Active';
 
 export const initials = (name = '') =>
   name

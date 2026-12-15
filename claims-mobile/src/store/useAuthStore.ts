@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Dashboard, DashboardPolicy } from '../types/api';
-import { isHealthPolicy } from '../services/member';
+import { forEmployees, kindOfDashboardPolicy } from '../utils/policies';
 
 interface AuthState {
   isLoading: boolean; // restoring the saved session on launch
@@ -28,7 +28,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   setNeedsOnboarding: (needsOnboarding) => set({ needsOnboarding }),
   setFeatures: (features) => set({ features }),
   setAuthenticated: (isAuthenticated) => set({ isAuthenticated, isLoading: false }),
-  setDashboard: (dashboard) => set({ dashboard, dashboardError: null }),
+  // Every screen reads policies from here, so hidden policies (GPA) and the display order are applied once.
+  setDashboard: (dashboard) => set({ dashboard: dashboard ? forEmployees(dashboard) : null, dashboardError: null }),
   setDashboardError: (dashboardError) => set({ dashboardError }),
   setLoading: (isLoading) => set({ isLoading }),
   reset: () => set({ isAuthenticated: false, dashboard: null, dashboardError: null, needsOnboarding: false, isLoading: false }),
@@ -38,7 +39,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 export const primaryPolicy = (d: Dashboard | null): DashboardPolicy | undefined => {
   if (!d?.policies?.length) return undefined;
   return (
-    d.policies.find((p) => isHealthPolicy(p.policy.productName, p.policy.policyType)) ??
+    d.policies.find((p) => kindOfDashboardPolicy(p) === 'ipd') ??
     d.policies.find((p) => p.coverage?.sumInsured) ??
     d.policies[0]
   );

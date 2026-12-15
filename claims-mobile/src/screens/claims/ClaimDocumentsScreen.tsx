@@ -132,8 +132,8 @@ export default function ClaimDocumentsScreen() {
           ))}
           {choices && !choices.length && (
             <>
-              <Text style={styles.sub}>You have no TPA claims yet. Intimate the claim first; then upload documents to it.</Text>
-              <Button label="Intimate a claim" onPress={() => navigation.replace('NewClaim')} />
+              <Text style={styles.sub}>You have no claims registered with the TPA. To claim bills you paid yourself, send them to Way2Wealth.</Text>
+              <Button label="Claim reimbursement" onPress={() => navigation.replace('ReimbursementClaim')} />
             </>
           )}
         </ScrollView>

@@ -15,6 +15,7 @@ export type IconName =
   | 'pulse'
   | 'search'
   | 'pin'
+  | 'phone'
   | 'chevron-right'
   | 'chevron-down'
   | 'chevron-up'
@@ -111,6 +112,7 @@ export default function Icon({ name, size = 22, color = '#24205C', strokeWidth =
           <Circle cx="12" cy="10" r="2.2" {...p} />
         </>
       )}
+      {name === 'phone' && <Path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" {...p} />}
       {name === 'chevron-right' && <Path d="m9 5 7 7-7 7" {...p} />}
       {name === 'chevron-down' && <Path d="m5 9 7 7 7-7" {...p} />}
       {name === 'chevron-up' && <Path d="m5 15 7-7 7 7" {...p} />}

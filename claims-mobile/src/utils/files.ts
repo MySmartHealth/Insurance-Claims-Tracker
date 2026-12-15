@@ -1,4 +1,5 @@
-import { Linking, Alert } from 'react-native';
+import { Linking, Alert, Platform } from 'react-native';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
@@ -9,26 +10,56 @@ const extFor = (contentType: string) =>
 
 const ALLOWED = /pdf|image\/(png|jpe?g)|octet-stream/i;
 
-// Writes a downloaded document to app-private cache and opens the share sheet.
-// Only PDF/PNG/JPEG are accepted (files are untrusted, §13).
-export const shareFile = async (
-  file: { kind: 'bytes'; bytes: ArrayBuffer; contentType: string } | { kind: 'base64'; base64: string; contentType: string } | { kind: 'url'; url: string },
-  baseName: string
-) => {
-  if (file.kind === 'url') {
-    // The link comes from the server: only hand https links to the browser.
-    if (!/^https:\/\//i.test(file.url)) throw new Error('The document link is not secure, so it was not opened.');
-    await Linking.openURL(file.url);
-    return;
-  }
+export type DocFile = { kind: 'bytes'; bytes: ArrayBuffer; contentType: string } | { kind: 'base64'; base64: string; contentType: string } | { kind: 'url'; url: string };
+
+// Writes a downloaded document to app-private cache. Only PDF/PNG/JPEG are
+// accepted (files are untrusted, §13).
+const writeDoc = async (file: Exclude<DocFile, { kind: 'url' }>, baseName: string) => {
   if (!ALLOWED.test(file.contentType)) throw new Error('The server returned an unsupported file type.');
   const type = /octet-stream/i.test(file.contentType) ? 'application/pdf' : file.contentType;
   const safe = baseName.replace(/[^\w.-]+/g, '_').slice(0, 60);
   const path = `${FileSystem.cacheDirectory}${safe}.${extFor(type)}`;
   const data = file.kind === 'bytes' ? toBase64(file.bytes) : file.base64;
   await FileSystem.writeAsStringAsync(path, data, { encoding: FileSystem.EncodingType.Base64 });
+  return { path, type };
+};
+
+const openExternal = async (url: string) => {
+  // The link comes from the server: only hand https links to the browser.
+  if (!/^https:\/\//i.test(url)) throw new Error('The document link is not secure, so it was not opened.');
+  await Linking.openURL(url);
+};
+
+const shareSheet = async (path: string, type: string) => {
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: type, dialogTitle: 'Save or share' });
   else Alert.alert('Saved', 'The document was saved to the app cache.');
+};
+
+/** Saves the document and opens the share sheet (save to Files, WhatsApp, email…). */
+export const shareFile = async (file: DocFile, baseName: string) => {
+  if (file.kind === 'url') return openExternal(file.url);
+  const { path, type } = await writeDoc(file, baseName);
+  await shareSheet(path, type);
+};
+
+/**
+ * Opens the document in the phone's viewer (Drive PDF viewer, Files, Photos), so the
+ * member reads it first; sharing is a separate action. Falls back to the share
+ * sheet when no viewer is installed.
+ */
+export const viewFile = async (file: DocFile, baseName: string) => {
+  if (file.kind === 'url') return openExternal(file.url);
+  const { path, type } = await writeDoc(file, baseName);
+  if (Platform.OS === 'android') {
+    try {
+      const uri = await FileSystem.getContentUriAsync(path);
+      await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: uri, type, flags: 1 /* FLAG_GRANT_READ_URI_PERMISSION */ });
+      return;
+    } catch {
+      // no app can view this type: let the member pick one from the share sheet
+    }
+  }
+  await shareSheet(path, type);
 };
 
 // Phone cameras take 12-50 MP photos (5-15 MB), which blow through the upload limits

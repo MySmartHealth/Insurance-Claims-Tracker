@@ -16,6 +16,7 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { formatDateShort, initials, titleCase } from '../../utils/format';
 import { getPushToken } from '../../services/notifications';
+import { isHiddenPolicyName, policyDisplayName } from '../../utils/policies';
 
 export default function ProfileScreen() {
   const navigation = useNavigation<any>();
@@ -64,7 +65,8 @@ export default function ProfileScreen() {
     (profile?.dependents ?? []).reduce<Record<string, { name: string; relation: string; age: string; policies: string[] }>>((acc, d) => {
       const key = `${d.InsuredName}|${d.RELATIONTXT}`;
       acc[key] = acc[key] ?? { name: d.InsuredName, relation: d.RELATIONTXT, age: d.Age, policies: [] };
-      acc[key].policies.push(d.PolicyCategory || d.PolicyTypeName);
+      const policy = d.PolicyCategory || d.PolicyTypeName;
+      if (!isHiddenPolicyName(policy)) acc[key].policies.push(policyDisplayName({ productName: policy }));
       return acc;
     }, {})
   );
@@ -143,8 +145,7 @@ export default function ProfileScreen() {
                 </View>
               ))}
               {!people.length && <Text style={styles.memberMeta}>No family members added yet.</Text>}
-              <Button label="Request a change (marriage, newborn, adoption)" variant="secondary" onPress={() => navigation.navigate('DependantRequest')} style={{ marginTop: Spacing.md }} />
-              <Text style={styles.hint}>HR reviews the request; the member appears here after approval.</Text>
+              <Text style={styles.hint}>Family members can be added only during Online enrolment. Outside the enrolment window, contact your HR team.</Text>
             </View>
 
             <View style={styles.sectionHead}>

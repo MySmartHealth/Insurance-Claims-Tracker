@@ -49,7 +49,9 @@ const PUBLIC_ROUTES = ['/auth/login/', '/auth/logout/', '/auth/token/refresh/', 
 
 api.interceptors.request.use((config) => {
   const url = config.url || '';
-  if (accessToken && !PUBLIC_ROUTES.some((r) => url.includes(r))) {
+  // Never send the member token to another host (documents can carry absolute URLs).
+  const ours = !/^https?:\/\//i.test(url) || url.startsWith(API_HOST + '/');
+  if (accessToken && ours && !PUBLIC_ROUTES.some((r) => url.includes(r))) {
     config.headers = config.headers ?? {};
     (config.headers as Record<string, string>).Authorization = `Bearer ${accessToken}`;
   }
