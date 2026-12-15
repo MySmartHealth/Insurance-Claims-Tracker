@@ -7,7 +7,7 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { EmptyHospitals } from '../../components/Illustrations';
 import { searchHospitals, HospitalQuery } from '../../services/member';
-import { planHospitalSearch, getHomePincode, pincodeFromLocation } from '../../services/hospitalSearch';
+import { planHospitalSearch, getHomePincode, pincodeFromLocation, isProfilePincode } from '../../services/hospitalSearch';
 import { apiErrorMessage } from '../../services/api';
 import { ApiHospital } from '../../types/api';
 import { titleCase } from '../../utils/format';
@@ -95,6 +95,14 @@ export default function HospitalsScreen() {
     }
   };
 
+  // "Near you" with a pincode taken from the phone's location: show it at once, then refresh
+  // the location quietly in case the member has moved since.
+  const nearYou = () => {
+    setCity(NEAR);
+    if (isProfilePincode(home)) return;
+    pincodeFromLocation(false).then((pin) => pin && pin !== home && setHome(pin)).catch(() => {});
+  };
+
   const chips = [NEAR, '', ...CITIES];
 
   return (
@@ -125,7 +133,7 @@ export default function HospitalsScreen() {
                   <TouchableOpacity
                     key={c || 'all'}
                     style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => (c === NEAR && !home ? useMyLocation() : setCity(c))}
+                    onPress={() => (c === NEAR ? (home ? nearYou() : useMyLocation()) : setCity(c))}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >

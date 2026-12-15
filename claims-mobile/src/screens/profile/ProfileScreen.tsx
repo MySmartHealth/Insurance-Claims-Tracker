@@ -16,7 +16,7 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { formatDateShort, initials, titleCase } from '../../utils/format';
 import { getPushToken } from '../../services/notifications';
-import { isHiddenPolicyName, policyDisplayName } from '../../utils/policies';
+import { isHiddenPolicyName, policyDisplayName, sortPolicies } from '../../utils/policies';
 
 export default function ProfileScreen() {
   const navigation = useNavigation<any>();
@@ -69,7 +69,7 @@ export default function ProfileScreen() {
       if (!isHiddenPolicyName(policy)) acc[key].policies.push(policyDisplayName({ productName: policy }));
       return acc;
     }, {})
-  );
+  ).map((p) => ({ ...p, policies: sortPolicies([...new Set(p.policies)], (n) => ({ productName: n })) }));
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>

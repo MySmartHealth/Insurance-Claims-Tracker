@@ -356,7 +356,7 @@ export default function ReimbursementClaimScreen() {
           {options && step === 0 && (
             <View>
               <Text style={styles.stepTitle}>Who was treated?</Text>
-              <Text style={styles.stepSubtitle}>Paid the hospital, clinic or pharmacy yourself? Send your bills here and your broker files the claim with the insurer.</Text>
+              <Text style={styles.stepSubtitle}>Paid the hospital, clinic or pharmacy yourself? Send your bills here and Way2Wealth files the claim with the insurer.</Text>
 
               <View style={styles.note}>
                 <Icon name="hospital" size={18} color={Colors.sapphire} />

@@ -108,11 +108,27 @@ export const getHomePincode = async (): Promise<string | null> => {
   return profilePin || (await AsyncStorage.getItem(HOME_PINCODE_KEY).catch(() => null));
 };
 
-/** Asks for location once (approximate is enough) and turns it into a pincode. */
-export const pincodeFromLocation = async (): Promise<string | null> => {
-  const perm = await Location.requestForegroundPermissionsAsync();
+/** True when the member's pincode comes from their profile rather than the phone's location. */
+export const isProfilePincode = (pin: string | null | undefined) => !!pin && pin === profilePin;
+
+const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+
+/**
+ * Turns the phone's approximate location into a pincode. A last known position is used only
+ * if it is recent, so a member who has travelled is not shown hospitals from the old city.
+ * With ask = false it shows no prompt at all (used for a quiet refresh): no permission request,
+ * and no fresh fix, which can bring up Android's "Location Accuracy" dialog.
+ */
+export const pincodeFromLocation = async (ask = true): Promise<string | null> => {
+  const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (!perm.granted) return null;
-  const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
+  const recent = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+  if (!ask && !recent) return null;
+  const pos =
+    recent ??
+    (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 15000).catch(() => null)) ??
+    (await Location.getLastKnownPositionAsync());
   if (!pos) return null;
   const [addr] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
   const pin = String(addr?.postalCode || '').trim();
