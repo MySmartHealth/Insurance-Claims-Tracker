@@ -47,7 +47,7 @@ export default function ScreenHero({ title, subtitle, spot, tone = 'indigo', onB
       </Svg>
       <View style={styles.row}>
         {onBack && (
-          <TouchableOpacity onPress={onBack} hitSlop={12} style={styles.back}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12} style={styles.back}>
             <Icon name="arrow-left" size={22} color={Colors.white} />
           </TouchableOpacity>
         )}

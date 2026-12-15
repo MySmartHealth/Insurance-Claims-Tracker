@@ -1,5 +1,6 @@
 import { api, session } from './api';
 import { BRAND } from '../config/brand';
+import { wipeLocalData } from './localData';
 
 // Employee authentication per the Smart CRM mobile contract (§3–§5).
 
@@ -98,6 +99,7 @@ export const logoutSession = async () => {
     // token may already be invalid; clearing locally is what matters
   }
   await session.clear();
+  await wipeLocalData();
 };
 
 export const PORTAL_ID_RE = /^[A-HJ-NP-Z2-9]{6}$/i;

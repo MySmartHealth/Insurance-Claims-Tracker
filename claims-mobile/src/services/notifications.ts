@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { registerDevice, unregisterDevice } from './auth';
+import { CLAIM_STATUS_SEEN_KEY } from './localData';
 
 // Claim status notifications.
 //
@@ -14,7 +15,7 @@ import { registerDevice, unregisterDevice } from './auth';
 //    told about progress even before server-side push is live.
 
 const TOKEN_KEY = 'w2w.push_token';
-const SEEN_KEY = 'w2w.claim_status_seen';
+const SEEN_KEY = CLAIM_STATUS_SEEN_KEY;
 const CHANNEL = 'claims';
 
 Notifications.setNotificationHandler({
@@ -113,7 +114,16 @@ export const notifyStatusChanges = async (rows: StatusSnapshot[]) => {
   return changes.length;
 };
 
-export const addNotificationTapListener = (onTap: (data: Record<string, any>) => void) =>
-  Notifications.addNotificationResponseReceivedListener((response) => {
-    onTap((response.notification.request.content.data ?? {}) as Record<string, any>);
-  });
+export const addNotificationTapListener = (onTap: (data: Record<string, any>) => void) => {
+  const dataOf = (r: Notifications.NotificationResponse) => (r.notification.request.content.data ?? {}) as Record<string, any>;
+  // A tap that launched the app from cold fires before this listener exists: replay it once.
+  Notifications.getLastNotificationResponseAsync()
+    .then((r) => {
+      if (r) {
+        onTap(dataOf(r));
+        Notifications.clearLastNotificationResponseAsync?.().catch(() => {});
+      }
+    })
+    .catch(() => {});
+  return Notifications.addNotificationResponseReceivedListener((r) => onTap(dataOf(r)));
+};

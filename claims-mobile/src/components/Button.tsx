@@ -86,6 +86,9 @@ export default function Button({
     <TouchableOpacity
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       activeOpacity={0.82}
       style={[
         styles.base,

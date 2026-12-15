@@ -24,7 +24,10 @@ export default function OrgPicker({ value, onChange, label = 'ORGANISATION', opt
     }
   };
 
-  const visible = items.filter((c) => c.name.toLowerCase().includes(filter.toLowerCase()));
+  // Only list matches once 3 letters are typed: the full list is the broker's client
+  // book, and anyone who installs the app can open this picker before signing in.
+  const query = filter.trim().toLowerCase();
+  const visible = query.length < 3 ? [] : items.filter((c) => c.name.toLowerCase().includes(query)).slice(0, 30);
 
   return (
     <View style={styles.field}>
@@ -32,7 +35,7 @@ export default function OrgPicker({ value, onChange, label = 'ORGANISATION', opt
       <TouchableOpacity style={styles.btn} onPress={show}>
         <Text style={[styles.text, !value && { color: Colors.textTertiary }]} numberOfLines={1}>{value || 'Select your employer'}</Text>
         {value && optional ? (
-          <TouchableOpacity onPress={() => onChange('')} hitSlop={10}><Text style={styles.clear}>✕</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => onChange('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear organisation"><Text style={styles.clear}>✕</Text></TouchableOpacity>
         ) : (
           <Icon name="chevron-down" size={18} color={Colors.textSecondary} />
         )}
@@ -53,7 +56,7 @@ export default function OrgPicker({ value, onChange, label = 'ORGANISATION', opt
                 <Text style={styles.rowText}>{item.name}</Text>
               </TouchableOpacity>
             )}
-            ListEmptyComponent={<Text style={styles.empty}>{items.length ? 'No matches' : 'Loading…'}</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>{!items.length ? 'Loading…' : query.length < 3 ? 'Type at least 3 letters of your company name' : 'No matches. Check the spelling, or leave this blank.'}</Text>}
           />
         </SafeAreaView>
       </Modal>

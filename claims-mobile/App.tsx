@@ -9,6 +9,8 @@ import { session, setSessionExpiredHandler, apiErrorMessage } from './src/servic
 import { getDashboard } from './src/services/member';
 import { getMobileConfig } from './src/services/auth';
 import { registerForPush, addNotificationTapListener } from './src/services/notifications';
+import { sweepSharedDocuments } from './src/services/localData';
+import ErrorBoundary from './src/components/ErrorBoundary';
 
 LogBox.ignoreLogs(['Push notifications require a physical device']);
 
@@ -24,6 +26,7 @@ export default function App() {
   // Restore the saved portal session and load the member dashboard
   useEffect(() => {
     setSessionExpiredHandler(() => reset());
+    sweepSharedDocuments().catch(() => {});
     // Tenant feature flags (§4.1); failures just leave every feature on
     getMobileConfig().then((c) => setFeatures(c.features || {})).catch(() => {});
     (async () => {
@@ -62,7 +65,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <Navigation />
+      <ErrorBoundary>
+        <Navigation />
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

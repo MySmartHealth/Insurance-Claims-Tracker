@@ -77,6 +77,7 @@ export default function ClaimsListScreen() {
   const [rows, setRows] = useState<ClaimRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partial, setPartial] = useState(false);
   const [draft, setDraft] = useState<{ hospital: string; files: number } | null>(null);
   const owner = reimbursementDraftOwner(useAuthStore((st) => st.dashboard?.member));
 
@@ -84,12 +85,24 @@ export default function ClaimsListScreen() {
     setLoading(true);
     setError(null);
     try {
+      // Each source can fail on its own. A 403/404 means the tenant doesn't use it; anything
+      // else (offline, 5xx) is a real gap, so say the list may be incomplete instead of hiding it.
+      let failed = 0;
+      let lastError: unknown = null;
+      const soft = <T,>(p: Promise<{ results: T[] }>) =>
+        p.catch((e: any) => {
+          const s = e?.response?.status;
+          if (s !== 403 && s !== 404) { failed += 1; lastError = e; }
+          return { results: [] as T[] };
+        });
       const [tpa, reimbursements, claims, intimations] = await Promise.all([
-        listTpaClaims().catch(() => ({ results: [] as TpaClaim[] })),
-        listReimbursementClaims().catch(() => ({ results: [] as ReimbursementClaim[] })),
-        getClaims().catch(() => ({ results: [] as ApiClaim[] })),
-        getClaimIntimations().catch(() => ({ results: [] as ClaimIntimation[] })),
+        soft<TpaClaim>(listTpaClaims()),
+        soft<ReimbursementClaim>(listReimbursementClaims()),
+        soft<ApiClaim>(getClaims()),
+        soft<ClaimIntimation>(getClaimIntimations()),
       ]);
+      if (failed === 4) throw lastError;
+      setPartial(failed > 0);
       // TPA claims (canonical) first, then bills sent to the broker, then insurer history, then legacy broker notifications
       const next = [...tpa.results.map(tpaToRow), ...reimbursements.results.map(reimbursementToRow), ...claims.results.map(claimToRow), ...intimations.results.map(intimationToRow).reverse()];
       setRows(next);
@@ -129,6 +142,12 @@ export default function ClaimsListScreen() {
         keyExtractor={(r) => r.key}
         renderItem={({ item }) => <ClaimCard row={item} onPress={() => (item.kind === 'tpa' ? navigation.navigate('TpaClaim', { recordId: item.raw.id }) : navigation.navigate('ClaimDetail', { claim: item.raw, kind: item.kind }))} />}
         ListHeaderComponent={
+          <>
+          {partial && !loading && (
+            <TouchableOpacity style={styles.partial} onPress={load} accessibilityRole="button">
+              <Text style={styles.partialText}>Some claims couldn't be loaded, so this list may be incomplete. Tap to retry.</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.reimburse} onPress={() => navigation.navigate('ReimbursementClaim')} activeOpacity={0.85}>
             <View style={styles.reimburseIcon}><Icon name="file" size={20} color={Colors.white} /></View>
             <View style={{ flex: 1 }}>
@@ -146,6 +165,7 @@ export default function ClaimsListScreen() {
             </View>
             <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
           </TouchableOpacity>
+          </>
         }
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
@@ -179,6 +199,8 @@ const styles = StyleSheet.create({
   reimburseIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.rose, alignItems: 'center', justifyContent: 'center' },
   reimburseTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
   reimburseSub: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  partial: { marginHorizontal: Spacing.lg, marginBottom: Spacing.md, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.goldLight, borderWidth: 1, borderColor: Colors.gold },
+  partialText: { fontSize: Typography.sm, color: Colors.textPrimary, fontWeight: '600', lineHeight: 19 },
   empty: { alignItems: 'center', padding: Spacing.xxxl, gap: Spacing.sm },
   emptyTitle: { fontSize: Typography.md, fontWeight: '700', color: Colors.textPrimary },
   emptyText: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },

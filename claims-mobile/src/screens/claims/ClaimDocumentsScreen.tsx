@@ -7,7 +7,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { listTpaClaims, uploadTpaDocuments, TPA_DOCUMENTS, TpaDocKey, TpaClaim } from '../../services/tpaClaims';
 import { apiErrorMessage } from '../../services/api';
-import { readablePhotoName, permissionDeniedAlert } from '../../utils/files';
+import { readablePhotoName, permissionDeniedAlert, shrinkPhoto } from '../../utils/files';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
@@ -67,7 +67,7 @@ export default function ClaimDocumentsScreen() {
     const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return permissionDeniedAlert(perm.canAskAgain, source === 'camera' ? 'camera' : 'photos', source === 'camera' ? 'photograph documents' : 'attach documents');
     const res = source === 'camera' ? await ImagePicker.launchCameraAsync({ quality: 0.7 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true });
-    if (!res.canceled) add(key, res.assets.map((a, i) => ({ uri: a.uri, name: readablePhotoName(a.fileName, a.mimeType || 'image/jpeg', source, i), mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
+    if (!res.canceled) add(key, (await Promise.all(res.assets.map(shrinkPhoto))).map((a, i) => ({ uri: a.uri, name: readablePhotoName(a.fileName, a.mimeType || 'image/jpeg', source, i), mimeType: a.mimeType || 'image/jpeg', size: a.fileSize || 0 })));
   };
 
   const submit = async () => {
@@ -109,7 +109,7 @@ export default function ClaimDocumentsScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
         <Text style={styles.headerTitle}>Claim documents</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -167,7 +167,7 @@ export default function ClaimDocumentsScreen() {
                     <View key={f.id} style={styles.fileRow}>
                       {f.mimeType.startsWith('image/') ? <Image source={{ uri: f.uri }} style={styles.thumb} /> : <View style={[styles.thumb, styles.pdf]}><Text style={styles.pdfText}>PDF</Text></View>}
                       <Text style={styles.fileName} numberOfLines={1}>{f.name}</Text>
-                      <TouchableOpacity onPress={() => setFiles((p) => ({ ...p, [d.key]: (p[d.key] ?? []).filter((x) => x.id !== f.id) }))} hitSlop={10}><Text style={styles.remove}>✕</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => setFiles((p) => ({ ...p, [d.key]: (p[d.key] ?? []).filter((x) => x.id !== f.id) }))} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${f.name}`}><Text style={styles.remove}>✕</Text></TouchableOpacity>
                     </View>
                   ))}
                 </View>

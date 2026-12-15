@@ -9,7 +9,7 @@ import { intimationToRow, claimToRow, reimbursementToRow } from './ClaimsListScr
 import { downloadReimbursementDocument, ReimbursementClaim, ReimbursementDocument } from '../../services/reimbursement';
 import { apiErrorMessage } from '../../services/api';
 import { shareFile } from '../../utils/files';
-import { formatDateShort, formatINR } from '../../utils/format';
+import { formatDateShort, formatINR, isZeroAmount } from '../../utils/format';
 
 const HIDDEN = /^(id|user|member|created_by|updated_by|raw|_)/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -85,7 +85,7 @@ export default function ClaimDetailScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>{row.reference}</Text>
         <View style={{ width: 24 }} />
       </View>
@@ -94,7 +94,7 @@ export default function ClaimDetailScreen() {
           <View style={[styles.statusPill, { backgroundColor: s.bg }]}><Text style={[styles.statusText, { color: s.color }]}>{row.status}</Text></View>
           <Text style={styles.title}>{row.title}</Text>
           {!!row.subtitle && <Text style={styles.subtitle}>{row.subtitle}</Text>}
-          <Text style={styles.amount}>{row.amount}</Text>
+          {isZeroAmount(row.amount) ? <Text style={styles.amountNone}>Amount not given</Text> : <Text style={styles.amount}>{row.amount}</Text>}
           <Text style={styles.amountLabel}>{kind === 'intimation' ? `${row.mode} intimation` : 'Claimed amount'}</Text>
         </View>
 
@@ -157,13 +157,14 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.base, backgroundColor: Colors.white, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   headerTitle: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary, fontFamily: 'monospace' },
-  scroll: { padding: Spacing.lg, paddingBottom: 40 },
+  scroll: { padding: Spacing.lg, paddingBottom: 72 },
   hero: { backgroundColor: Colors.white, borderRadius: Radius.xl, padding: Spacing.lg, alignItems: 'center', borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
   statusPill: { paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full, marginBottom: Spacing.md },
   statusText: { fontSize: Typography.xs, fontWeight: '700' },
   title: { fontSize: Typography.lg, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center' },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', marginTop: 4 },
   amount: { fontSize: Typography.xxxl, fontWeight: '800', color: Colors.textPrimary, marginTop: Spacing.md },
+  amountNone: { fontSize: Typography.lg, fontWeight: '700', color: Colors.textSecondary, marginTop: Spacing.md },
   amountLabel: { fontSize: Typography.xs, color: Colors.textTertiary },
   sectionTitle: { fontSize: Typography.md, fontWeight: '800', color: Colors.textPrimary, marginTop: Spacing.xl, marginBottom: Spacing.sm },
   card: { backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider },

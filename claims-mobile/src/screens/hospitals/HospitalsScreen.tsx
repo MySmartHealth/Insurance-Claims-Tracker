@@ -68,10 +68,10 @@ export default function HospitalsScreen() {
               <Icon name="search" size={20} color={Colors.textTertiary} />
               <TextInput style={styles.searchInput} placeholder="Hospital name, area or city..." placeholderTextColor={Colors.textTertiary} value={search} onChangeText={setSearch} returnKeyType="search" />
               {!!search && (
-                <TouchableOpacity onPress={() => setSearch('')} hitSlop={10}><Text style={styles.clear}>✕</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search"><Text style={styles.clear}>✕</Text></TouchableOpacity>
               )}
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap}>
               {['', ...CITIES].map((c) => {
                 const active = c === city;
                 return (
@@ -124,7 +124,8 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.white, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.border, paddingHorizontal: Spacing.base, height: 52 },
   searchInput: { flex: 1, fontSize: Typography.base, color: Colors.textPrimary },
   clear: { color: Colors.textTertiary, fontSize: Typography.base, paddingHorizontal: 4 },
-  chips: { gap: Spacing.sm, paddingVertical: Spacing.base },
+  chipsWrap: { flexGrow: 0, marginHorizontal: -Spacing.lg },
+  chips: { gap: Spacing.sm, paddingVertical: Spacing.base, paddingHorizontal: Spacing.lg },
   chip: { paddingHorizontal: Spacing.base, paddingVertical: 9, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
   chipActive: { backgroundColor: Colors.sapphire, borderColor: Colors.sapphire },
   chipText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },

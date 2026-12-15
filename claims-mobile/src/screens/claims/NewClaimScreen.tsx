@@ -31,6 +31,8 @@ export default function NewClaimScreen() {
   const main = primaryPolicy(dashboard);
 
   const [step, setStep] = useState(0);
+  // The blocking issue shows as a quiet hint until the member presses Continue.
+  const [tried, setTried] = useState(false);
   const [policyNo, setPolicyNo] = useState<string | undefined>(route.params?.policyNumber ?? main?.policy.policyNumber);
   const policy: DashboardPolicy | undefined = policies.find((p) => p.policy.policyNumber === policyNo) ?? policies[0];
   const members = policy?.beneficiaries ?? [];
@@ -151,7 +153,7 @@ export default function NewClaimScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
         <Text style={styles.headerTitle}>Intimate Claim</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -314,11 +316,11 @@ export default function NewClaimScreen() {
         )}
       </ScrollView>
 
-      {step === 1 && !!detailsIssue && <Text style={styles.footerIssue}>{detailsIssue}</Text>}
+      {step === 1 && !!detailsIssue && <Text style={[styles.footerHint, tried && styles.footerIssue]} accessibilityLiveRegion={tried ? 'polite' : 'none'}>{detailsIssue}</Text>}
       <View style={styles.footer}>
-        {step > 0 && <Button label="Back" onPress={() => setStep((s) => s - 1)} variant="outline" style={styles.footerBack} />}
+        {step > 0 && <Button label="Back" onPress={() => { setTried(false); setStep((s) => s - 1); }} variant="outline" style={styles.footerBack} />}
         {step < STEPS.length - 1 ? (
-          <Button label="Continue →" onPress={() => setStep((s) => s + 1)} disabled={!canProceed} style={styles.footerNext} />
+          <Button label="Continue →" onPress={() => { if (step === 1 && !detailsValid) { setTried(true); return; } setTried(false); setStep((s) => s + 1); }} disabled={step === 1 ? false : !canProceed} style={step === 1 && !detailsValid ? { ...styles.footerNext, opacity: 0.6 } : styles.footerNext} />
         ) : (
           <Button label="Submit to TPA" onPress={submit} loading={submitting} style={styles.footerNext} />
         )}
@@ -396,6 +398,7 @@ const styles = StyleSheet.create({
   disclaimerText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17 },
   footer: { flexDirection: 'row', gap: Spacing.md, padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
   footerBack: { flex: 1 },
+  footerHint: { backgroundColor: Colors.surface, color: Colors.textSecondary, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
   footerIssue: { backgroundColor: Colors.softRose, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
   footerNext: { flex: 2 },
 });

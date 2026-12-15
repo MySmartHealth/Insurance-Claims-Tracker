@@ -184,7 +184,7 @@ export default function EnrollmentScreen() {
                     <Text style={styles.memberName}>{d.name}</Text>
                     <Text style={styles.memberMeta}>{d.relation} · {formatDateShort(d.dob)} · new</Text>
                   </View>
-                  <TouchableOpacity onPress={() => setDependants((x) => x.filter((_, j) => j !== i))} hitSlop={10}><Text style={styles.remove}>✕</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setDependants((x) => x.filter((_, j) => j !== i))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove dependant"><Text style={styles.remove}>✕</Text></TouchableOpacity>
                 </View>
               ))}
               {eligibility?.dependents_allowed && !adding && (
@@ -281,7 +281,7 @@ export default function EnrollmentScreen() {
 function Header({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack: () => void }) {
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={onBack} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
       <View style={{ flex: 1 }}>
         <Text style={styles.title} numberOfLines={2}>{title}</Text>
         {!!subtitle && <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text>}

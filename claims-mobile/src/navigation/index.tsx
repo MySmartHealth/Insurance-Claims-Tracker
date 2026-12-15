@@ -73,11 +73,16 @@ const TABS: { name: keyof TabParamList; label: string; icon: IconName; component
 ];
 
 function TabItem({ label, icon, focused, external }: { label: string; icon: IconName; focused: boolean; external?: boolean }) {
-  const color = focused ? Colors.primary : external ? Colors.teal : Colors.textTertiary;
+  const color = focused ? Colors.primary : Colors.textTertiary;
   return (
     <View style={tabStyles.tabItem}>
-      <Icon name={icon} size={22} color={color} strokeWidth={focused ? 2.1 : 1.7} />
-      <Text style={[tabStyles.tabLabel, focused && tabStyles.tabLabelActive, external && !focused && { color: Colors.teal }]}>{label}</Text>
+      <View>
+        <Icon name={icon} size={22} color={color} strokeWidth={focused ? 2.1 : 1.7} />
+        {/* Opens another app: mark it so it doesn't read as a normal tab. */}
+        {external && <Text style={tabStyles.external} maxFontSizeMultiplier={1.2}>↗</Text>}
+      </View>
+      {/* Six tabs share the width: cap text scaling so labels stay on one line. */}
+      <Text style={[tabStyles.tabLabel, focused && tabStyles.tabLabelActive]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Text>
     </View>
   );
 }
@@ -101,7 +106,7 @@ function MainTabs() {
           key={tab.name}
           name={tab.name}
           component={tab.component}
-          options={{ tabBarIcon: ({ focused }: { focused: boolean }) => <TabItem label={tab.label} icon={tab.icon} focused={focused} external={tab.external} /> }}
+          options={{ tabBarAccessibilityLabel: tab.external ? `${tab.label}, opens the partner app` : tab.label, tabBarIcon: ({ focused }: { focused: boolean }) => <TabItem label={tab.label} icon={tab.icon} focused={focused} external={tab.external} /> }}
           listeners={
             tab.external
               ? {
@@ -169,5 +174,6 @@ const tabStyles = StyleSheet.create({
   tabBar: { position: 'absolute', backgroundColor: 'transparent', borderTopWidth: 1, borderTopColor: 'rgba(36,32,92,0.08)', height: 74, paddingTop: 6, elevation: 0 },
   tabItem: { alignItems: 'center', justifyContent: 'center', width: 64, gap: 4 },
   tabLabel: { fontSize: 10.5, fontWeight: '500', color: Colors.textTertiary },
+  external: { position: 'absolute', right: -11, top: -6, fontSize: 11, fontWeight: '700', color: Colors.textTertiary },
   tabLabelActive: { color: Colors.primary, fontWeight: '700' },
 });

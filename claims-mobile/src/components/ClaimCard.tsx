@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, Spacing, Radius, Shadow, Typography } from '../theme';
 import Icon from './Icon';
+import { isZeroAmount } from '../utils/format';
 
 export interface ClaimRow {
   key: string;
@@ -40,7 +41,7 @@ export default function ClaimCard({ row, onPress }: { row: ClaimRow; onPress: ()
       <Text style={styles.member} numberOfLines={1}>{row.title}</Text>
       {!!row.subtitle && <Text style={styles.detail} numberOfLines={2}>{row.subtitle}</Text>}
       <View style={styles.bottomRow}>
-        <Text style={styles.claimed}>Claimed: <Text style={styles.amount}>{row.amount}</Text></Text>
+        <Text style={styles.claimed}>Claimed: <Text style={styles.amount}>{isZeroAmount(row.amount) ? 'Not given' : row.amount}</Text></Text>
         <View style={styles.timeline}>
           <Text style={styles.timelineText}>Details</Text>
           <Icon name="chevron-right" size={16} color={Colors.textPrimary} />

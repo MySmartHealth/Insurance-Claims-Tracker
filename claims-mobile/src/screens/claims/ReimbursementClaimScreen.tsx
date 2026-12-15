@@ -11,7 +11,7 @@ import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import { apiErrorMessage } from '../../services/api';
-import { readablePhotoName, permissionDeniedAlert } from '../../utils/files';
+import { readablePhotoName, permissionDeniedAlert, shrinkPhoto } from '../../utils/files';
 import {
   getReimbursementOptions,
   REIMBURSEMENT_DRAFT_PATH,
@@ -73,6 +73,8 @@ export default function ReimbursementClaimScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [step, setStep] = useState(0);
+  // The blocking issue is a quiet hint until the member presses Continue on that step.
+  const [tried, setTried] = useState(false);
   const [policyNo, setPolicyNo] = useState<string | undefined>(route.params?.policyNumber);
   const [patientId, setPatientId] = useState<number | undefined>();
   const [hospital, setHospital] = useState('');
@@ -267,7 +269,7 @@ export default function ReimbursementClaimScreen() {
         ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true });
       if (!res.canceled) {
-        addFiles(res.assets.map((a, i) => {
+        addFiles((await Promise.all(res.assets.map(shrinkPhoto))).map((a, i) => {
           const mimeType = a.mimeType || 'image/jpeg';
           return { uri: a.uri, name: readablePhotoName(a.fileName, mimeType, source, i), mimeType, size: a.fileSize || 0 };
         }));
@@ -312,7 +314,7 @@ export default function ReimbursementClaimScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => navigation.goBack()} style={styles.closeBtn}><Text style={styles.closeBtnText}>✕</Text></TouchableOpacity>
         <Text style={styles.headerTitle}>Claim Reimbursement</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -530,12 +532,12 @@ export default function ReimbursementClaimScreen() {
           )}
         </ScrollView>
 
-        {options && !!issue && <Text style={styles.footerIssue}>{issue}</Text>}
+        {options && !!issue && <Text style={[styles.footerHint, tried && styles.footerIssue]} accessibilityLiveRegion={tried ? 'polite' : 'none'}>{issue}</Text>}
         {options && policies.length > 0 && (
           <View style={styles.footer}>
-            {step > 0 && <Button label="Back" onPress={() => setStep((s) => s - 1)} variant="outline" style={styles.footerBack} />}
+            {step > 0 && <Button label="Back" onPress={() => { setTried(false); setStep((s) => s - 1); }} variant="outline" style={styles.footerBack} />}
             {step < STEPS.length - 1 ? (
-              <Button label="Continue →" onPress={() => { setAdding(false); setStep((s) => s + 1); }} disabled={!!issue} style={styles.footerNext} />
+              <Button label="Continue →" onPress={() => { if (issue) { setTried(true); return; } setTried(false); setAdding(false); setStep((s) => s + 1); }} style={issue ? { ...styles.footerNext, opacity: 0.6 } : styles.footerNext} />
             ) : (
               <Button label="Send to broker" onPress={submit} loading={submitting} style={styles.footerNext} />
             )}
@@ -630,6 +632,7 @@ const styles = StyleSheet.create({
   disclaimerText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary, lineHeight: 17 },
   footer: { flexDirection: 'row', gap: Spacing.md, padding: Spacing.base, backgroundColor: Colors.white, borderTopWidth: 1, borderTopColor: Colors.divider },
   footerBack: { flex: 1 },
+  footerHint: { backgroundColor: Colors.surface, color: Colors.textSecondary, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
   footerIssue: { backgroundColor: Colors.softRose, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, textAlign: 'center' },
   footerNext: { flex: 2 },
 });

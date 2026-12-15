@@ -117,7 +117,7 @@ export default function HelpScreen() {
         {aiChat && (
         <View style={styles.composer}>
           <TextInput style={styles.composerInput} placeholder="Type your question..." placeholderTextColor={Colors.textTertiary} value={draft} onChangeText={setDraft} onSubmitEditing={() => send()} returnKeyType="send" />
-          <TouchableOpacity style={[styles.sendBtn, (!draft.trim() || sending) && { opacity: 0.5 }]} onPress={() => send()} disabled={!draft.trim() || sending}>
+          <TouchableOpacity style={[styles.sendBtn, (!draft.trim() || sending) && { opacity: 0.5 }]} onPress={() => send()} disabled={!draft.trim() || sending} accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !draft.trim() || sending }}>
             <Text style={styles.sendText}>↑</Text>
           </TouchableOpacity>
         </View>

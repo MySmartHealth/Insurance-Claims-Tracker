@@ -193,7 +193,7 @@ export default function TpaClaimScreen() {
 function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={onBack} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12}><Icon name="arrow-left" size={24} /></TouchableOpacity>
       <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
       <View style={{ width: 24 }} />
     </View>

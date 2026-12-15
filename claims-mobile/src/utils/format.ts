@@ -55,3 +55,6 @@ export const toBase64 = (buffer: ArrayBuffer) => {
   }
   return out;
 };
+
+// Intimations often carry no amount; the API sends 0. Don't show that as "₹0 claimed".
+export const isZeroAmount = (formatted: string | null | undefined) => !formatted || /^₹\s?0(\.0+)?$/.test(formatted.trim());

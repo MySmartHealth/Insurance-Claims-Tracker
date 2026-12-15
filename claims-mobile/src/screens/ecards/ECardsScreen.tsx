@@ -24,6 +24,8 @@ export default function ECardsScreen() {
   const member = members.find((m) => m.id === memberId) ?? members[0];
   const [downloading, setDownloading] = useState(false);
 
+  const ended = !!policy && !!member && isPolicyEnded(member.ValidTo || policy.policy.effectiveTo);
+
   const qrValue = useMemo(
     () => (member && policy ? JSON.stringify({ card: member.CardNo, uhid: member.UHID, policy: policy.policy.policyNumber, name: member.InsuredName }) : ''),
     [member, policy]
@@ -97,7 +99,13 @@ export default function ECardsScreen() {
       </ScrollView>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+        {ended && (
+          <View style={styles.expired} accessibilityRole="alert">
+            <Icon name="shield" size={16} color={Colors.rose} />
+            <Text style={styles.expiredText}>This cover has ended. Hospitals won't accept this card for cashless treatment; ask HR for your current policy.</Text>
+          </View>
+        )}
+        <View style={[styles.card, ended && styles.cardEnded]}>
           <View style={StyleSheet.absoluteFill} pointerEvents="none"><CardPattern /></View>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
@@ -122,7 +130,7 @@ export default function ECardsScreen() {
           <View style={styles.cardDivider} />
           <View style={styles.row}>
             <Field label="CARD / POLICY NO." value={member.CardNo || policy.policy.policyNumber} mono small />
-            <Field label={isPolicyEnded(member.ValidTo || policy.policy.effectiveTo) ? "EXPIRED ON" : "VALID TILL"} value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
+            <Field label={ended ? "EXPIRED ON" : "VALID TILL"} value={formatDateShort(member.ValidTo || policy.policy.effectiveTo)} />
           </View>
         </View>
 
@@ -141,7 +149,7 @@ function Field({ label, value, big, mono, mint, small }: { label: string; value:
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={[styles.fieldValue, big && styles.fieldValueBig, mono && styles.mono, mint && { color: Colors.mint }, small && { fontSize: Typography.sm }]} numberOfLines={2}>
+      <Text style={[styles.fieldValue, big && styles.fieldValueBig, mono && styles.mono, mint && { color: Colors.mint }, small && { fontSize: Typography.sm }]} numberOfLines={mono ? 1 : 2} adjustsFontSizeToFit={mono} minimumFontScale={0.7}>
         {value}
       </Text>
     </View>
@@ -154,16 +162,20 @@ const styles = StyleSheet.create({
   title: { fontSize: Typography.xxl, fontWeight: '800', color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
   tabsWrap: { flexGrow: 0 },
-  tabs: { paddingHorizontal: Spacing.lg, gap: Spacing.sm, paddingBottom: Spacing.md },
-  tab: { paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
+  tabs: { paddingHorizontal: Spacing.lg, gap: Spacing.sm, paddingBottom: Spacing.md, alignItems: 'flex-start' },
+  tab: { paddingHorizontal: Spacing.base, paddingVertical: Spacing.sm, minHeight: 40, justifyContent: 'center', borderRadius: Radius.full, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.border },
   tabActive: { backgroundColor: Colors.navy, borderColor: Colors.navy },
   tabText: { fontSize: Typography.sm, fontWeight: '600', color: Colors.textSecondary },
   tabTextActive: { color: Colors.white },
-  tabSmall: { paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.full, backgroundColor: Colors.surface },
-  tabSmallActive: { backgroundColor: Colors.goldLight, borderWidth: 1, borderColor: Colors.gold },
+  // Same border on every chip, so selecting one doesn't shrink its text box.
+  tabSmall: { paddingHorizontal: Spacing.md, paddingVertical: 6, minHeight: 34, justifyContent: 'center', borderRadius: Radius.full, backgroundColor: Colors.surface, borderWidth: 1, borderColor: 'transparent' },
+  tabSmallActive: { backgroundColor: Colors.goldLight, borderColor: Colors.gold },
   tabSmallText: { fontSize: Typography.xs, fontWeight: '700', color: Colors.textSecondary },
   tabSmallTextActive: { color: '#8A6D2A' },
   body: { paddingHorizontal: Spacing.lg, paddingBottom: 110 },
+  expired: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start', backgroundColor: Colors.softRose, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md },
+  expiredText: { flex: 1, color: Colors.rose, fontSize: Typography.sm, fontWeight: '600', lineHeight: 19 },
+  cardEnded: { opacity: 0.72 },
   card: { backgroundColor: Colors.navy, borderRadius: Radius.xl, padding: Spacing.lg, overflow: 'hidden', ...Shadow.lg },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   insurer: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1 },

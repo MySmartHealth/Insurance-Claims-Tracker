@@ -1,6 +1,7 @@
 import { Linking, Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { toBase64 } from './format';
 
 const extFor = (contentType: string) =>
@@ -15,6 +16,8 @@ export const shareFile = async (
   baseName: string
 ) => {
   if (file.kind === 'url') {
+    // The link comes from the server: only hand https links to the browser.
+    if (!/^https:\/\//i.test(file.url)) throw new Error('The document link is not secure, so it was not opened.');
     await Linking.openURL(file.url);
     return;
   }
@@ -26,6 +29,23 @@ export const shareFile = async (
   await FileSystem.writeAsStringAsync(path, data, { encoding: FileSystem.EncodingType.Base64 });
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: type, dialogTitle: 'Save or share' });
   else Alert.alert('Saved', 'The document was saved to the app cache.');
+};
+
+// Phone cameras take 12-50 MP photos (5-15 MB), which blow through the upload limits
+// and stall on mobile data. A bill stays readable at 2000 px on the long edge.
+const MAX_EDGE = 2000;
+export const shrinkPhoto = async <A extends { uri: string; width: number; height: number; mimeType?: string | null; fileSize?: number | null }>(a: A): Promise<A> => {
+  const long = Math.max(a.width || 0, a.height || 0);
+  if (!long || long <= MAX_EDGE) return a;
+  try {
+    const resize = a.width >= a.height ? { width: MAX_EDGE } : { height: MAX_EDGE };
+    const out = await manipulateAsync(a.uri, [{ resize }], { compress: 0.7, format: SaveFormat.JPEG });
+    const info = await FileSystem.getInfoAsync(out.uri);
+    if (FileSystem.cacheDirectory && a.uri.startsWith(FileSystem.cacheDirectory)) FileSystem.deleteAsync(a.uri, { idempotent: true }).catch(() => {});
+    return { ...a, uri: out.uri, width: out.width, height: out.height, mimeType: 'image/jpeg', fileSize: info.exists ? info.size : a.fileSize };
+  } catch {
+    return a; // keep the original rather than lose the photo
+  }
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');

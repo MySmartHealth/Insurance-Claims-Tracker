@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
@@ -23,6 +23,7 @@ const greeting = () => {
 export default function DashboardScreen() {
   const navigation = useNavigation<any>();
   const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
   const dashboard = useAuthStore((s) => s.dashboard);
   const dashboardError = useAuthStore((s) => s.dashboardError);
   const setDashboard = useAuthStore((s) => s.setDashboard);
@@ -67,7 +68,7 @@ export default function DashboardScreen() {
     { icon: 'card', tone: 'violet', title: 'Download E-Card', subtitle: 'Digital TPA Health IDs', onPress: () => navigation.navigate('ECards'), tint: Colors.lavender, art: 'card' },
     { icon: 'hospital', tone: 'sapphire', title: 'Network Hospitals', subtitle: '18,000+ Cashless Centres', onPress: () => navigation.navigate('Hospitals'), tint: '#EAF2FC', art: 'hospital' },
     { icon: 'plus', tone: 'rose', title: 'Intimate Claim', subtitle: 'Cashless or Reimbursement', onPress: () => navigation.navigate('NewClaim'), tint: Colors.softRose, art: 'claim' },
-    { icon: 'pulse', tone: 'teal', title: 'Track Claims', subtitle: `${totalClaims} Claims / ${paidClaims} Settled`, onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight, art: 'track' },
+    { icon: 'pulse', tone: 'teal', title: 'Track Claims', subtitle: totalClaims ? `${totalClaims} insurer claim${totalClaims === 1 ? '' : 's'} · ${paidClaims} settled` : 'Status of every claim', onPress: () => navigation.navigate('Claims'), tint: Colors.tealLight, art: 'track' },
   ];
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
@@ -242,6 +243,8 @@ export default function DashboardScreen() {
           {main?.policy.payer ? <Text style={styles.footerText}>Insurer: {main.policy.payer}</Text> : null}
         </View>
       </ScrollView>
+      {/* Keeps the light status-bar icons readable once the navy hero scrolls away. */}
+      <View pointerEvents="none" style={[styles.statusBackdrop, { height: insets.top }]} />
     </View>
   );
 }
@@ -249,6 +252,7 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   scroll: { paddingBottom: 110 },
+  statusBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: Colors.navy },
   hero: { backgroundColor: Colors.navy, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center', paddingTop: Spacing.md, gap: Spacing.sm },
   corporate: { color: Colors.gold, fontSize: Typography.xs, fontWeight: '700', letterSpacing: 1.2 },
@@ -291,7 +295,7 @@ const styles = StyleSheet.create({
   sectionMeta: { fontSize: Typography.xs, color: Colors.rose, fontWeight: '700', backgroundColor: Colors.softRose, paddingHorizontal: Spacing.md, paddingVertical: 5, borderRadius: Radius.full, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: Spacing.lg, gap: Spacing.md },
   tile: { width: '47.5%', borderRadius: Radius.lg, padding: Spacing.base, overflow: 'hidden', ...Shadow.sm },
-  tileArt: { position: 'absolute', right: -10, top: -8 },
+  tileArt: { position: 'absolute', right: -4, top: 6 },
   tileTitle: { fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary, marginBottom: 2 },
   tileSub: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 16 },
   familyCard: { marginHorizontal: Spacing.lg, marginTop: Spacing.base, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },
