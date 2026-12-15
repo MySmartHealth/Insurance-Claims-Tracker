@@ -45,8 +45,9 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.way2wealth.w2whealth",
+      "bundleIdentifier": "com.w2whealth",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "W2W Health needs photo access to attach your bills and medical documents.",
         "NSCameraUsageDescription": "W2W Health needs camera access to photograph your bills and medical documents."
       }

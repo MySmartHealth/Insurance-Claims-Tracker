@@ -12,9 +12,11 @@ export const BRAND = {
   // GPA policies anywhere in the app (matches the web portal).
   hidePersonalAccident: true,
   // Wellness tab hands off to the wellness partner app. Set the app's deep link
-  // (opened when installed) and the store page used as a fallback.
+  // (opened when installed) and the store pages used as a fallback. Leave the App Store
+  // link empty until the partner app is on iOS: iPhone members then see a message instead.
   wellnessAppUrl: 'https://wellness.way2wealth.com/app',
   wellnessStoreUrl: 'https://play.google.com/store/apps/details?id=com.way2wealth.wellness',
+  wellnessAppStoreUrl: '',
 };
 
 // Defaults applied to a corporate group mediclaim policy until the HR / TPA

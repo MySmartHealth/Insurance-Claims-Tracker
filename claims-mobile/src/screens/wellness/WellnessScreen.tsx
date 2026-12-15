@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, Linking, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
@@ -18,8 +18,11 @@ export const openWellnessApp = async () => {
   } catch {
     // app not installed or link not handled: fall through to the store page
   }
+  // A Play Store link is no use on an iPhone.
+  const store = Platform.OS === 'ios' ? BRAND.wellnessAppStoreUrl : BRAND.wellnessStoreUrl;
   try {
-    await Linking.openURL(BRAND.wellnessStoreUrl);
+    if (!store) throw new Error('no store page');
+    await Linking.openURL(store);
   } catch {
     Alert.alert('Wellness app', 'Could not open the wellness app. Please install it from the app store.');
   }
