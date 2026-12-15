@@ -60,6 +60,15 @@ Status of each UAT row in the app build that follows commit `18c1a82`.
 6. The correct wellness link (rows 34, 35), and Visit's app link and helpline (rows 12, 41).
 7. The employee's pincode on the profile, so that hospitals near home are listed without asking for location (row 29).
 
-## Not yet tested on a phone
+## Tested on a device
 
-These changes add native features: the in-app document viewer and the approximate-location prompt. They need a new EAS build before they can be checked on a device.
+The EAS preview build from commit `ef1981b` was tested on an Android emulator (Pixel 9):
+- Home, E-Cards, Hospitals, Policy Coverage, Claims, New Claim, Contacts, Downloads and Profile behave as described above.
+- Location: Android asks for approximate location only, and the hospital list then starts from the pincode of the phone's location.
+- Documents: the app hands the PDF to the phone's viewer. The emulator has no PDF viewer, so the app correctly fell back to the share sheet.
+- The e-card PDF download still fails because the insurer's e-card service returns an error. This happened in earlier builds too, and needs the portal or insurer to fix it.
+
+Testing also found three small issues, fixed in commit `65e3b3a` (not in that build):
+- "Near you" could use an old location. It now uses a position less than 10 minutes old, or asks for a fresh one.
+- Refreshing "Near you" could bring up Android's Location Accuracy dialog. It is now silent.
+- The profile now lists a member's policies in the standard order.
