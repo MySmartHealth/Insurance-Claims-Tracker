@@ -33,7 +33,8 @@ export default function HospitalsScreen() {
   const [label, setLabel] = useState<string | undefined>();
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Starts true: the first search waits for the member's pincode, so never flash "No hospitals match".
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
   const plan = useRef<HospitalQuery>({});
