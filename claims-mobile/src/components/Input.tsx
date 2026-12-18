@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '../theme';
+import Icon from './Icon';
 
 interface Props extends TextInputProps {
   label: string;
@@ -19,6 +20,9 @@ interface Props extends TextInputProps {
 
 export default function Input({ label, error, rightAction, hint, icon: _icon, ...props }: Props) {
   const [focused, setFocused] = useState(false);
+  // Password boxes get an eye button to show or hide what was typed (client UAT row 76).
+  const isPassword = !!props.secureTextEntry;
+  const [revealed, setRevealed] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -36,7 +40,19 @@ export default function Input({ label, error, rightAction, hint, icon: _icon, ..
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           {...props}
+          secureTextEntry={isPassword && !revealed}
         />
+        {isPassword && (
+          <TouchableOpacity
+            onPress={() => setRevealed((v) => !v)}
+            style={styles.rightAction}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+          >
+            <Icon name={revealed ? 'eye-off' : 'eye'} size={20} color={Colors.textTertiary} />
+          </TouchableOpacity>
+        )}
         {rightAction && (
           <TouchableOpacity onPress={rightAction.onPress} style={styles.rightAction}>
             <Text style={styles.rightActionText}>{rightAction.label}</Text>

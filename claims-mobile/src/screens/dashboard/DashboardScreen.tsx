@@ -5,14 +5,15 @@ import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { getDashboard, relationLabel, getEnrollmentStatus } from '../../services/member';
-import { policyDisplayName, kindOfDashboardPolicy } from '../../utils/policies';
+import { policyDisplayName, kindOfDashboardPolicy, insurerName } from '../../utils/policies';
+import type { DashboardPolicy } from '../../types/api';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon, { IconName } from '../../components/Icon';
 import { HeroFamilyShield, HeroBlobs, IconBadge, BadgeTone } from '../../components/Illustrations';
 import GlassCard from '../../components/GlassCard';
 import { TileArt } from '../../components/Spots';
-import { formatINR, formatDateShort, initials, titleCase, policyStatusLabel } from '../../utils/format';
+import { formatINR, formatINRShort, formatDateShort, initials, titleCase, policyStatusLabel } from '../../utils/format';
 import { BRAND } from '../../config/brand';
 import { openWellnessApp } from '../wellness/WellnessScreen';
 
@@ -30,12 +31,13 @@ export default function DashboardScreen() {
   const setDashboard = useAuthStore((s) => s.setDashboard);
   const setDashboardError = useAuthStore((s) => s.setDashboardError);
   const [refreshing, setRefreshing] = useState(false);
-  const [enrolOpen, setEnrolOpen] = useState<{ end_date?: string } | null>(null);
+  const [enrolStatus, setEnrolStatus] = useState<{ is_open: boolean; start_date?: string; end_date?: string } | null>(null);
+  const enrolOpen = enrolStatus?.is_open ? enrolStatus : null;
   const features = useAuthStore((s) => s.features);
 
   useEffect(() => {
     if (features.enrollment === false) return;
-    getEnrollmentStatus().then((st) => setEnrolOpen(st.is_open ? st : null)).catch(() => {});
+    getEnrollmentStatus().then(setEnrolStatus).catch(() => {});
   }, [features.enrollment]);
 
   const refresh = useCallback(async () => {
@@ -61,6 +63,18 @@ export default function DashboardScreen() {
   const fullName = titleCase(member?.name || '');
   const mainStatus = main ? policyStatusLabel(main.policy.status) : 'Active';
   const allPolicies = dashboard?.policies ?? [];
+  // Policy cards open their own tab on the Policy page (client UAT row 77); `at` makes a
+  // second tap on the same card select it again.
+  const openPolicy = (p?: DashboardPolicy) => navigation.navigate('Policy', { policyNumber: p?.policy.policyNumber, at: Date.now() });
+  // OPD and its extra OPD policy (OPD-Restore / OPD Top-up) show as one OPD card, with
+  // the combined cover, as on the web portal Home (client UAT row 75).
+  const otherCards: DashboardPolicy[][] = [];
+  for (const p of others) {
+    const group = kindOfDashboardPolicy(p) === 'opd' ? otherCards.find((g) => kindOfDashboardPolicy(g[0]) === 'opd') : undefined;
+    if (group) group.push(p);
+    else otherCards.push([p]);
+  }
+  const enrolWhen = enrolStatus?.start_date && enrolStatus?.end_date ? ` (${formatDateShort(enrolStatus.start_date)} – ${formatDateShort(enrolStatus.end_date)})` : '';
   const policyCountText = `${allPolicies.length} active polic${allPolicies.length === 1 ? 'y' : 'ies'}`;
 
   const services: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void; tint: string; art: 'card' | 'hospital' | 'claim' | 'track' }[] = [
@@ -72,8 +86,11 @@ export default function DashboardScreen() {
   ];
 
   const more: { icon: IconName; tone: BadgeTone; title: string; subtitle: string; onPress: () => void }[] = [
-    // Only while the enrolment window is open (client UAT): outside it there is nothing to do there.
-    ...(enrolOpen ? [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: 'Confirm family, choose add-ons & top-ups', onPress: () => navigation.navigate('Enrollment') }] : []),
+    // Always listed (client UAT rows 7, 49): while the window is closed it says so, and the
+    // enrolment page shows the last window and a preview of the options.
+    ...(features.enrollment === false
+      ? []
+      : [{ icon: 'users' as IconName, tone: 'indigo' as BadgeTone, title: 'Online enrolment', subtitle: enrolOpen ? 'Confirm family, choose add-ons & top-ups' : `Enrolment window is closed${enrolWhen}. Contact your HR.`, onPress: () => navigation.navigate('Enrollment') }]),
     { icon: 'shield', tone: 'violet', title: 'Policy coverage & documents', subtitle: 'Sum insured, members, terms and policy copy', onPress: () => navigation.navigate('Policy') },
     { icon: 'pulse', tone: 'teal', title: 'Wellness & OPD benefits', subtitle: 'Doctor consults, lab tests, pharmacy', onPress: openWellnessApp },
     { icon: 'users', tone: 'sapphire', title: 'Communication & Escalation', subtitle: 'Who to contact at your broker', onPress: () => navigation.navigate('Escalation') },
@@ -112,6 +129,7 @@ export default function DashboardScreen() {
           </View>
 
           {main ? (
+            <TouchableOpacity activeOpacity={0.9} onPress={() => openPolicy(main)} accessibilityRole="button" accessibilityLabel={`Open ${policyDisplayName(main.policy)} policy`}>
             <GlassCard tone="dark" style={styles.policyCard} contentStyle={styles.policyInner}>
               <View style={styles.policyHead}>
                 <View style={{ flex: 1 }}>
@@ -141,6 +159,7 @@ export default function DashboardScreen() {
                 <Text style={styles.policyFootText}>Valid: {formatDateShort(main.policy.effectiveFrom)} – {formatDateShort(main.policy.effectiveTo)}</Text>
               </View>
             </GlassCard>
+            </TouchableOpacity>
           ) : (
             <GlassCard tone="dark" style={styles.policyCard} contentStyle={styles.policyInner}>
               <Text style={styles.policyLabel}>{dashboardError ? 'COULD NOT LOAD YOUR POLICIES' : 'NO ACTIVE POLICIES YET'}</Text>
@@ -150,18 +169,26 @@ export default function DashboardScreen() {
         </SafeAreaView>
 
         {/* ── Other policies ── */}
-        {others.length > 0 && (
+        {otherCards.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.otherRow} style={{ flexGrow: 0 }}>
-            {others.map((p) => {
+            {otherCards.map((group) => {
+              const p = group[0];
               const k = kindOfDashboardPolicy(p);
               const bg = k === 'opd' ? Colors.rose : k === 'topup' ? Colors.sapphire : k === 'modular' ? Colors.primary : Colors.navy;
+              const sum = group.reduce((n, x) => n + (Number(x.coverage.sumInsured) || 0), 0);
+              const balance = group.reduce((n, x) => n + (Number(x.coverage.balanceSumInsured) || 0), 0);
               return (
-                <TouchableOpacity key={p.policy.policyNumber} style={[styles.otherCard, { backgroundColor: bg }]} onPress={() => navigation.navigate('Policy')} activeOpacity={0.85}>
+                <TouchableOpacity key={p.policy.policyNumber} style={[styles.otherCard, { backgroundColor: bg }]} onPress={() => openPolicy(p)} activeOpacity={0.85}>
                   <View style={styles.otherGlow} />
                   <Text style={styles.otherKind}>{policyDisplayName(p.policy).toUpperCase()}</Text>
-                  <Text style={styles.otherName} numberOfLines={1}>{titleCase(p.policy.payer || '') || p.policy.productName}</Text>
-                  <Text style={styles.otherSum}>{formatINR(p.coverage.sumInsured)}</Text>
-                  <Text style={styles.otherMeta}>Balance {formatINR(p.coverage.balanceSumInsured)}</Text>
+                  <Text style={styles.otherName} numberOfLines={1}>{insurerName(p.policy.payer) || p.policy.productName}</Text>
+                  <Text style={styles.otherSum}>{formatINR(sum)}</Text>
+                  {group.length > 1 && (
+                    <Text style={styles.otherMeta} numberOfLines={2}>
+                      {group.map((x) => `${policyDisplayName(x.policy)} ${formatINRShort(x.coverage.sumInsured)}`).join(' + ')}
+                    </Text>
+                  )}
+                  <Text style={styles.otherMeta}>Balance {formatINR(balance)}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -208,7 +235,7 @@ export default function DashboardScreen() {
             {family.map((m, i) => (
               <View key={m.id} style={[styles.chip, { backgroundColor: [Colors.lavender, Colors.softRose, '#EAF2FC', Colors.tealLight][i % 4] }]}>
                 <View style={styles.chipAvatar}><Text style={styles.chipAvatarText}>{initials(m.InsuredName)}</Text></View>
-                <Text style={styles.chipName}>{titleCase(m.InsuredName).split(' ')[0]}</Text>
+                <Text style={styles.chipName} numberOfLines={1}>{titleCase(m.InsuredName)}</Text>
                 <Text style={styles.chipMeta}>{relationLabel(m.RELATIONTXT)}{m.Age ? ` • ${m.Age}y` : ''}</Text>
               </View>
             ))}
@@ -235,7 +262,7 @@ export default function DashboardScreen() {
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Serviced by <Text style={styles.footerStrong}>{BRAND.broker}</Text></Text>
-          {main?.policy.payer ? <Text style={styles.footerText}>Insurer: {main.policy.payer}</Text> : null}
+          {main?.policy.payer ? <Text style={styles.footerText}>Insurer: {insurerName(main.policy.payer)}</Text> : null}
         </View>
       </ScrollView>
       {/* Keeps the light status-bar icons readable once the navy hero scrolls away. */}
@@ -299,7 +326,7 @@ const styles = StyleSheet.create({
   familyTitle: { flex: 1, fontSize: Typography.base, fontWeight: '800', color: Colors.textPrimary },
   link: { color: Colors.accent, fontWeight: '700', fontSize: Typography.sm },
   chips: { gap: Spacing.sm },
-  chip: { borderRadius: Radius.md, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, minWidth: 112, alignItems: 'flex-start' },
+  chip: { borderRadius: Radius.md, paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, minWidth: 112, maxWidth: 220, alignItems: 'flex-start' },
   chipAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
   chipAvatarText: { color: Colors.gold, fontSize: 11, fontWeight: '800' },
   chipName: { fontSize: Typography.base, fontWeight: '700', color: Colors.textPrimary },

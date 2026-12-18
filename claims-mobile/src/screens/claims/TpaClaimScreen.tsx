@@ -10,7 +10,7 @@ import Input from '../../components/Input';
 import Button from '../../components/Button';
 import Icon from '../../components/Icon';
 import { statusStyle } from '../../components/ClaimCard';
-import { formatINR, formatDateShort, titleCase } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase, claimStatusText } from '../../utils/format';
 
 const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
@@ -119,7 +119,7 @@ export default function TpaClaimScreen() {
     { title: 'Intimated with TPA', sub: `CCN ${claim.tpa_claim_number}`, done: true },
     ...(reimbursement ? [{ title: 'Bank & pre/post details', sub: step >= 2 ? 'Submitted' : 'Needed for reimbursement', done: step >= 2 }] : []),
     { title: 'Documents uploaded', sub: step >= 3 ? 'Submitted' : 'Bills, reports, prescriptions', done: step >= 3 },
-    { title: 'Assessment & settlement', sub: statusText || claim.status || 'Pending', done: /settled|paid|approved/i.test(String(claim.status)) },
+    { title: 'Assessment & settlement', sub: claimStatusText(statusText || claim.status) || 'Pending', done: /settled|paid|approved/i.test(String(claim.status)) },
   ];
 
   return (
@@ -128,7 +128,7 @@ export default function TpaClaimScreen() {
       <KeyboardAware>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <View style={[styles.pill, { backgroundColor: s.bg }]}><Text style={[styles.pillText, { color: s.color }]}>{claim.status || stepLabel(step)}</Text></View>
+          <View style={[styles.pill, { backgroundColor: s.bg }]}><Text style={[styles.pillText, { color: s.color }]}>{claimStatusText(claim.status) || stepLabel(step)}</Text></View>
           <Text style={styles.title}>{titleCase(claim.patient_name)}</Text>
           <Text style={styles.subtitle}>{titleCase(claim.hospital_name)} · {formatDateShort(claim.date_of_admission)}</Text>
           <Text style={styles.amount}>{formatINR(claim.claim_amount)}</Text>

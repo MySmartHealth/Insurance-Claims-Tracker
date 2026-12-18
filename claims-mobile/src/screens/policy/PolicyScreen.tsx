@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { openDocument } from '../../utils/links';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { relationLabel, getPolicyTerms, downloadPolicyDocument, POLICY_DOCUMENTS, PolicyTerms, getPortfolio, modularOptionNumeral, PortfolioPolicy } from '../../services/member';
 import { shareFile, viewFile } from '../../utils/files';
-import { policyDisplayName, kindOfDashboardPolicy } from '../../utils/policies';
-import { KIND_SUMMARY, isPlaceholderTerm, cleanTermsText } from '../../data/policySummaries';
+import { policyDisplayName, kindOfDashboardPolicy, insurerName, coverTypeText } from '../../utils/policies';
+import { KIND_SUMMARY, isPlaceholderTerm, cleanTermsText, tidyTerm } from '../../data/policySummaries';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
@@ -19,7 +19,12 @@ export default function PolicyScreen() {
   const dashboard = useAuthStore((s) => s.dashboard);
   const policies = dashboard?.policies ?? [];
   const main = primaryPolicy(dashboard);
-  const [selected, setSelected] = useState<string | undefined>(main?.policy.policyNumber);
+  const route = useRoute<any>();
+  const [selected, setSelected] = useState<string | undefined>(route.params?.policyNumber ?? main?.policy.policyNumber);
+  // A policy card on Home opens its own tab here (client UAT row 77).
+  useEffect(() => {
+    if (route.params?.policyNumber) setSelected(route.params.policyNumber);
+  }, [route.params?.policyNumber, route.params?.at]);
   const p = policies.find((x) => x.policy.policyNumber === selected) ?? main;
   const [terms, setTerms] = useState<PolicyTerms | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -66,13 +71,16 @@ export default function PolicyScreen() {
 
   const utilisedPct = p.coverage.sumInsured ? Math.min(1, p.coverage.utilised / p.coverage.sumInsured) : 0;
   const kind = kindOfDashboardPolicy(p);
+  const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const productAdds = !!p.policy.productName && !squash(policyDisplayName(p.policy)).includes(squash(p.policy.productName));
   // The server lists policy_copy again as "Policy Terms & Conditions": show each document once.
   const docKeys = new Set<string>(POLICY_DOCUMENTS.map((d) => d.key));
   const serverName = (key: string) => (p.documents ?? []).find((d) => d.key === key || d.id === key)?.name as string | undefined;
   const docs = (p.documents ?? []).filter((d) => !docKeys.has(String(d.key ?? d.id ?? '')));
+  const uploadedDocs = POLICY_DOCUMENTS.filter((d) => !!serverName(d.key) || (p.documents ?? []).some((x) => x.key === d.key || x.id === d.key));
   // Per-type summary where the server only has hospitalisation text (OPD, top-up, Modular).
   const ownSummary = KIND_SUMMARY[kind];
-  const highlights = ownSummary ?? (terms?.highlights ?? []).filter((h) => !isPlaceholderTerm(h));
+  const highlights = ownSummary ?? (terms?.highlights ?? []).filter((h) => !isPlaceholderTerm(h)).map(tidyTerm);
   const sections = ownSummary ? [] : (terms?.sections ?? []).map((s) => ({ ...s, content: cleanTermsText(s.content) })).filter((s) => s.content);
 
   return (
@@ -95,10 +103,11 @@ export default function PolicyScreen() {
 
         <View style={styles.hero}>
           <HeroRow label="Cover" value={policyDisplayName(p.policy)} />
-          <HeroRow label="Product" value={p.policy.productName} />
+          {/* Not when it only repeats the cover name ("OPD" / "OPD"). */}
+          {productAdds ? <HeroRow label="Product" value={p.policy.productName} /> : null}
           <HeroRow label="Policy No." value={p.policy.policyNumber} mono />
-          <HeroRow label="Cover Type" value={p.policy.policyType} />
-          <HeroRow label="Insurer" value={p.policy.payer} />
+          {coverTypeText(p.policy.policyType) ? <HeroRow label="Cover Type" value={coverTypeText(p.policy.policyType)} /> : null}
+          <HeroRow label="Insurer" value={insurerName(p.policy.payer)} />
           <HeroRow label="Policy Period" value={`${formatDateShort(p.policy.effectiveFrom)} – ${formatDateShort(p.policy.effectiveTo)}`} />
           <HeroRow label="Status" value={policyStatusLabel(p.policy.status)} />
           {p.policy.enrollmentId?.enrollment_id ? <HeroRow label="Enrolment ID" value={p.policy.enrollmentId.enrollment_id} mono /> : null}
@@ -173,7 +182,11 @@ export default function PolicyScreen() {
                 )}
               </>
             )}
-            {POLICY_DOCUMENTS.map((d) => {
+            {/* Only documents uploaded for this policy (client UAT row 46): the rest would say "not uploaded". */}
+            {uploadedDocs.length === 0 && docs.length === 0 && (
+              <Text style={styles.noDocs}>No documents have been uploaded for this policy yet. Your HR or broker adds them here.</Text>
+            )}
+            {uploadedDocs.map((d) => {
               const label = d.key === 'policy_copy' && serverName(d.key) ? `${d.label} (${serverName(d.key)})` : d.label;
               return (
                 <View key={d.key} style={styles.docRow}>
@@ -259,7 +272,7 @@ export default function PolicyScreen() {
           <Icon name="chevron-right" size={20} color={Colors.textTertiary} />
         </TouchableOpacity>
 
-        <Text style={styles.disclaimer}>Benefits, sub-limits and exclusions are governed by the policy wording issued by {(p.policy.payer || 'the insurer').replace(/\.+$/, '')}.</Text>
+        <Text style={styles.disclaimer}>Benefits, sub-limits and exclusions are governed by the policy wording issued by {insurerName(p.policy.payer) || 'the insurer'}.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -320,6 +333,7 @@ const styles = StyleSheet.create({
   termsTitle: { fontSize: Typography.sm, fontWeight: '800', color: Colors.textPrimary, marginBottom: 2 },
   termsText: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 18 },
   docRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm },
+  noDocs: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, paddingVertical: Spacing.sm },
   docOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   docName: { fontSize: Typography.sm, fontWeight: '600', color: Colors.accent },
   escalation: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.white, borderRadius: Radius.lg, padding: Spacing.base, borderWidth: 1, borderColor: Colors.divider, ...Shadow.sm },

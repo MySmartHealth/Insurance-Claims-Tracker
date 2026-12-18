@@ -22,7 +22,9 @@ export type IconName =
   | 'bed'
   | 'download'
   | 'arrow-left'
-  | 'qr';
+  | 'qr'
+  | 'eye'
+  | 'eye-off';
 
 interface Props {
   name: IconName;
@@ -36,6 +38,13 @@ export default function Icon({ name, size = 22, color = '#24205C', strokeWidth =
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
+      {(name === 'eye' || name === 'eye-off') && (
+        <>
+          <Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" {...p} />
+          <Circle cx="12" cy="12" r="3" {...p} />
+          {name === 'eye-off' && <Line x1="4" y1="4" x2="20" y2="20" {...p} />}
+        </>
+      )}
       {name === 'home' && (
         <>
           <Path d="M3 11.5 12 4l9 7.5" {...p} />

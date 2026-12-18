@@ -122,7 +122,7 @@ export default function EnrollmentScreen() {
             <View style={styles.closedCard}>
               <Spot name="enrol" size={120} />
               <Text style={styles.closedTitle}>{error ? 'Enrolment unavailable' : data?.window_status === 'upcoming' ? 'Enrolment opens soon' : 'Enrolment window is closed'}</Text>
-              <Text style={styles.closedBody}>{error || data?.window_message || 'There is no open enrolment window for you right now.'}</Text>
+              <Text style={styles.closedBody}>{error || (data?.window_message || '').replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => formatDateShort(d)) || 'There is no open enrolment window for you right now.'}</Text>
               {last && (
                 <View style={styles.lastWindow}>
                   <Text style={styles.lastLabel}>LAST WINDOW</Text>

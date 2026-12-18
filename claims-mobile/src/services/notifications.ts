@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { registerDevice, unregisterDevice } from './auth';
 import { CLAIM_STATUS_SEEN_KEY } from './localData';
+import { claimStatusText } from '../utils/format';
 
 // Claim status notifications.
 //
@@ -96,7 +97,9 @@ export const notifyStatusChanges = async (rows: StatusSnapshot[]) => {
   const changes: StatusSnapshot[] = [];
   for (const r of rows) {
     next[r.key] = r.status;
-    if (!first && seen[r.key] && seen[r.key] !== r.status) changes.push(r);
+    // claimStatusText: a status saved as a raw code before an update ("submitted_to_broker")
+    // is the same status as its plain wording now, not a change.
+    if (!first && seen[r.key] && claimStatusText(seen[r.key]) !== claimStatusText(r.status)) changes.push(r);
   }
   await AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next));
   if (!changes.length) return 0;

@@ -14,7 +14,7 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { EmptyClaims } from '../../components/Illustrations';
 import { Colors, Spacing, Typography, Radius, Glass, Shadow } from '../../theme';
-import { formatINR, formatDateShort, titleCase } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase, claimStatusText } from '../../utils/format';
 
 const pick = (obj: any, keys: string[], fallback = '') => {
   for (const k of keys) {
@@ -28,7 +28,7 @@ export const tpaToRow = (c: TpaClaim): ClaimRow => ({
   key: `tpa-${c.id}`,
   reference: c.tpa_claim_number || `Record ${c.id}`,
   mode: /reimb/i.test(String(c.claim_type)) ? 'Reimbursement' : 'Cashless',
-  status: c.status || stepLabel(c.current_step),
+  status: claimStatusText(c.status) || stepLabel(c.current_step),
   title: titleCase(c.patient_name || 'Claim'),
   subtitle: [titleCase(c.hospital_name || ''), c.date_of_admission].filter(Boolean).join(' · '),
   amount: formatINR(c.claim_amount ?? 0),
@@ -40,7 +40,7 @@ export const reimbursementToRow = (c: ReimbursementClaim): ClaimRow => ({
   key: `rc-${c.id}`,
   reference: c.reference || `Claim ${c.id}`,
   mode: 'Reimbursement',
-  status: reimbursementStatusText(c),
+  status: claimStatusText(reimbursementStatusText(c)),
   title: titleCase(c.patient_name || 'Reimbursement claim'),
   subtitle: [titleCase(c.hospital_name || ''), c.date_of_admission ? formatDateShort(c.date_of_admission) : ''].filter(Boolean).join(' · '),
   amount: formatINR(c.claim_amount ?? 0),
@@ -52,7 +52,7 @@ export const intimationToRow = (c: ClaimIntimation, i: number): ClaimRow => ({
   key: `int-${c.id ?? i}`,
   reference: c.id ? `INT-${c.id}` : `Intimation ${i + 1}`,
   mode: 'Broker notification',
-  status: pick(c, ['status', 'Status'], 'Intimated'),
+  status: claimStatusText(pick(c, ['status', 'Status'], 'Intimated')),
   title: titleCase(pick(c, ['InsuredName', 'insured_name', 'member_name'], 'Claim intimation')),
   subtitle: [pick(c, ['HospitalName']), pick(c, ['Illness'])].filter(Boolean).join(' · '),
   amount: formatINR(c.ClaimAmount ?? 0),
@@ -64,7 +64,7 @@ export const claimToRow = (c: ApiClaim, i: number): ClaimRow => ({
   key: `clm-${c.id ?? pick(c, ['ClaimNo', 'claimNo', 'claim_number'], String(i))}`,
   reference: pick(c, ['ClaimNo', 'claimNo', 'claim_number', 'ClaimNumber'], `Claim ${i + 1}`),
   mode: pick(c, ['ClaimType', 'claimType', 'claim_type'], 'Claim'),
-  status: pick(c, ['ClaimStatus', 'Status', 'status'], 'In process'),
+  status: claimStatusText(pick(c, ['ClaimStatus', 'Status', 'status'], 'In process')),
   title: titleCase(pick(c, ['InsuredName', 'PatientName', 'patient_name', 'member_name'], 'Claim')),
   subtitle: [pick(c, ['HospitalName', 'hospitalName', 'hospital_name']), pick(c, ['Diagnosis', 'Illness', 'diagnosis'])].filter(Boolean).join(' · '),
   amount: formatINR(pick(c, ['ClaimedAmount', 'ClaimAmount', 'claimed_amount', 'ApprovedAmount'], '0')),

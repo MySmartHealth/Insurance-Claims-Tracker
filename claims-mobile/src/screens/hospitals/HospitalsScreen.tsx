@@ -7,13 +7,14 @@ import Icon from '../../components/Icon';
 import ScreenHero from '../../components/ScreenHero';
 import { EmptyHospitals } from '../../components/Illustrations';
 import { searchHospitals, HospitalQuery } from '../../services/member';
-import { planHospitalSearch, getHomePincode, pincodeFromLocation, isProfilePincode } from '../../services/hospitalSearch';
+import { planHospitalSearch, getHomePincode, getHomeState, pincodeFromLocation, isProfilePincode } from '../../services/hospitalSearch';
 import { apiErrorMessage } from '../../services/api';
 import { ApiHospital } from '../../types/api';
 import { titleCase } from '../../utils/format';
 
 const CITIES = ['Chennai', 'Bangalore', 'Mumbai', 'Hyderabad', 'Delhi', 'Pune', 'Kolkata'];
 const NEAR = 'near';
+const HOME_STATE = 'home-state';
 
 // Addresses usually end with "City - Pincode" already: add them only when missing.
 const fullAddress = (h: ApiHospital) => {
@@ -27,6 +28,7 @@ export default function HospitalsScreen() {
   // '' = all of India, NEAR = around the member, else a quick-city button
   const [city, setCity] = useState<string>(NEAR);
   const [home, setHome] = useState<string | null | undefined>(undefined);
+  const [homeState, setHomeState] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [items, setItems] = useState<ApiHospital[]>([]);
   const [count, setCount] = useState(0);
@@ -39,12 +41,15 @@ export default function HospitalsScreen() {
   const reqId = useRef(0);
   const plan = useRef<HospitalQuery>({});
 
-  // Start with hospitals around the member (client UAT row 29): profile pincode, or one
-  // saved from the phone's location earlier.
+  // Start with hospitals around the member (client UAT row 29): profile pincode, one saved
+  // from the phone's location earlier, else the member's state. Location is never asked
+  // for here: only when the member taps "Near me".
   useEffect(() => {
     getHomePincode().then((pin) => {
+      const st = pin ? null : getHomeState();
+      setHomeState(st);
       setHome(pin);
-      if (!pin) setCity((c) => (c === NEAR ? '' : c));
+      if (!pin) setCity((c) => (c === NEAR ? (st ? HOME_STATE : '') : c));
     });
   }, []);
 
@@ -55,7 +60,11 @@ export default function HospitalsScreen() {
     setError(null);
     try {
       if (!append) {
-        const p = await planHospitalSearch(search, { city: city && city !== NEAR ? city : undefined, home: city === NEAR ? home : search.trim() ? home : null });
+        const p = await planHospitalSearch(search, {
+          city: city && city !== NEAR && city !== HOME_STATE ? city : undefined,
+          state: city === HOME_STATE && homeState ? homeState : undefined,
+          home: city === NEAR ? home : search.trim() ? home : null,
+        });
         if (id !== reqId.current) return;
         plan.current = p.params;
         setLabel(p.label);
@@ -71,7 +80,7 @@ export default function HospitalsScreen() {
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [search, city, home]);
+  }, [search, city, home, homeState]);
 
   // Debounced search / filter
   useEffect(() => {
@@ -104,7 +113,7 @@ export default function HospitalsScreen() {
     pincodeFromLocation(false).then((pin) => pin && pin !== home && setHome(pin)).catch(() => {});
   };
 
-  const chips = [NEAR, '', ...CITIES];
+  const chips = [NEAR, ...(homeState ? [HOME_STATE] : []), '', ...CITIES];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -129,7 +138,7 @@ export default function HospitalsScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap} keyboardShouldPersistTaps="handled">
               {chips.map((c) => {
                 const active = c === city;
-                const text = c === NEAR ? (home ? 'Near you' : 'Near me') : c || 'All India';
+                const text = c === NEAR ? (home ? 'Near you' : 'Near me') : c === HOME_STATE ? homeState : c || 'All India';
                 return (
                   <TouchableOpacity
                     key={c || 'all'}
@@ -145,7 +154,9 @@ export default function HospitalsScreen() {
               })}
             </ScrollView>
             <Text style={styles.count}>
-              {loading && !items.length ? 'Searching…' : `${count.toLocaleString('en-IN')} hospital${count === 1 ? '' : 's'}${label ? ` ${label}, nearest first` : ''}`}
+              {loading && !items.length
+                ? 'Searching…'
+                : `${count.toLocaleString('en-IN')} hospital${count === 1 ? '' : 's'}${label ? ` ${label}${city === NEAR || /^near/.test(label) ? ', nearest first' : ''}` : ' across India'}${!home && !search.trim() && city !== NEAR ? '. Tap Near me to see the nearest first.' : ''}`}
             </Text>
             {error && <Text style={styles.error}>{error}</Text>}
           </View>
@@ -161,6 +172,13 @@ export default function HospitalsScreen() {
               <Icon name="pin" size={16} color={Colors.textTertiary} />
               <Text style={styles.addr}>{fullAddress(h)}</Text>
             </View>
+            {/* The number as text too, as on the web portal (client UAT row 33), when the feed has one. */}
+            {!!String(h.PhoneNo || '').trim() && (
+              <View style={[styles.addrRow, { marginTop: 4 }]}>
+                <Icon name="phone" size={16} color={Colors.textTertiary} />
+                <Text style={styles.addr} selectable>{String(h.PhoneNo).trim()}</Text>
+              </View>
+            )}
             <View style={styles.actions}>
               {!!String(h.PhoneNo || '').trim() && (
                 <TouchableOpacity style={styles.actionBtn} onPress={() => openPhone(String(h.PhoneNo))} accessibilityRole="button" accessibilityLabel={`Call ${titleCase(h.HospitalName)}`}>

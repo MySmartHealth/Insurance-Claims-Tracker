@@ -26,11 +26,18 @@ const PLACEHOLDER = /limit upto years|:\s*INR cap\.?$|:\s*pre\/post hospitali[sz
 
 export const isPlaceholderTerm = (s: string) => PLACEHOLDER.test(s.trim());
 
+/**
+ * Plain wording for the server's "X is/are covered as follows: Y" sentences
+ * (client UAT row 70): "ICU charges are covered as follows: Covered." -> "ICU charges: covered."
+ */
+export const tidyTerm = (s: string) =>
+  s.replace(/^(.+?)\s+(?:is|are)\s+covered as follows:\s*(.+?)\.?$/i, (_m, what: string, how: string) => `${what}: ${/^(covered|not covered)$/i.test(how.trim()) ? how.trim().toLowerCase() : how.trim()}.`);
+
 /** Drops placeholder sentences from a paragraph of plan terms. */
 export const cleanTermsText = (content: string) =>
   content
     .split(/\.\s+/)
     .map((s) => s.trim().replace(/\.$/, ''))
     .filter((s) => s && !isPlaceholderTerm(`${s}.`))
-    .map((s) => `${s}.`)
+    .map((s) => tidyTerm(`${s}.`))
     .join(' ');

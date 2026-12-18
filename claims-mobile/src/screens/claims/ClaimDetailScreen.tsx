@@ -9,7 +9,8 @@ import { intimationToRow, claimToRow, reimbursementToRow } from './ClaimsListScr
 import { downloadReimbursementDocument, ReimbursementClaim, ReimbursementDocument } from '../../services/reimbursement';
 import { apiErrorMessage } from '../../services/api';
 import { viewFile } from '../../utils/files';
-import { formatDateShort, formatINR, isZeroAmount } from '../../utils/format';
+import { formatDateShort, formatINR, isZeroAmount, claimStatusText } from '../../utils/format';
+import { insurerName } from '../../utils/policies';
 
 const HIDDEN = /^(id|user|member|created_by|updated_by|raw|_)/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -43,6 +44,8 @@ const prettyValue = (k: string, v: unknown) => {
   const s = String(v).trim();
   if (ISO_DATE.test(s)) return formatDateShort(s);
   if (AMOUNT_KEY.test(k) && /^\d+(\.\d+)?$/.test(s)) return formatINR(s);
+  if (/^(claim_?)?status(_?label)?$/i.test(k)) return claimStatusText(s);
+  if (/^(insco|insurance_?co(mpany)?|insurer|payer)$/i.test(k)) return insurerName(s) || s;
   return s;
 };
 

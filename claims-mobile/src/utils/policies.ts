@@ -36,8 +36,42 @@ const KIND_NAME: Record<PolicyKind, string> = {
 
 const KIND_ORDER: Record<PolicyKind, number> = { opd: 0, ipd: 1, topup: 2, modular: 3, other: 4, pa: 5 };
 
-/** The plain name members see: "IPD / Hospitalisation", "OPD", "Modular". */
-export const policyDisplayName = (p: Named) => KIND_NAME[policyKindOf(p)] || (p.productName || '').trim() || 'Policy';
+// An extra OPD policy on top of the base OPD (client UAT rows 74-75): "OPD-Restore" in the
+// demo, "OPD Top-up" this year. It keeps its own name so members can tell the two apart.
+const opdExtraName = (p: Named) => {
+  const t = text(p);
+  if (/restore/i.test(t)) return 'OPD-Restore';
+  if (/top.?up|super/i.test(t)) return 'OPD Top-up';
+  return '';
+};
+
+/** True for an OPD policy that adds to the base OPD (OPD-Restore / OPD Top-up). */
+export const isExtraOpd = (p: Named) => policyKindOf(p) === 'opd' && !!opdExtraName(p);
+
+/** The plain name members see: "IPD / Hospitalisation", "OPD", "OPD Top-up", "Modular". */
+export const policyDisplayName = (p: Named) =>
+  (policyKindOf(p) === 'opd' && opdExtraName(p)) || KIND_NAME[policyKindOf(p)] || (p.productName || '').trim() || 'Policy';
+
+/**
+ * One spelling of the insurer's name everywhere (client UAT row 67): the feeds say
+ * "Aditya Birla Health Insurance", "... Co." and "... Co. Limited".
+ */
+export const insurerName = (name?: string | null) => {
+  const s = (name || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const base = s.replace(/(\s*[,.]?\s*(co\.?|company|ltd\.?|limited|pvt\.?|private))+\.?$/i, '').trim();
+  return /[a-z]/.test(base) ? base : base.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+/** Plain words for the feed's cover type codes (client UAT row 37: not "GHI" / "GHI-Modular"). */
+export const coverTypeText = (type?: string | null) => {
+  const t = (type || '').trim();
+  if (/non.?floater/i.test(t)) return 'Individual sum insured';
+  if (/floater/i.test(t)) return 'Family floater';
+  if (/modular/i.test(t)) return 'Group health insurance (Modular)';
+  if (/\b(ghi|gmc)\b/i.test(t)) return 'Group health insurance';
+  return t;
+};
 
 /** Policies employees should not see (personal accident goes through the broker). */
 export const isHiddenPolicy = (p: Named) => BRAND.hidePersonalAccident && policyKindOf(p) === 'pa';
@@ -47,8 +81,11 @@ export const isHiddenPolicyName = (name?: string) => isHiddenPolicy({ productNam
 
 const header = (p: DashboardPolicy): Named => ({ ...p.policy, policyCategory: (p.policy as Named).policyCategory ?? p.employee?.policyCategory });
 
+// Base OPD before its extra OPD policy; otherwise the client's order.
+const orderOf = (p: Named) => KIND_ORDER[policyKindOf(p)] + (isExtraOpd(p) ? 0.5 : 0);
+
 export const sortPolicies = <T,>(list: T[], named: (x: T) => Named) =>
-  [...list].sort((a, b) => KIND_ORDER[policyKindOf(named(a))] - KIND_ORDER[policyKindOf(named(b))]);
+  [...list].sort((a, b) => orderOf(named(a)) - orderOf(named(b)));
 
 /** The dashboard as employees see it: hidden policies removed, the rest in the client's order. */
 export const forEmployees = (d: Dashboard): Dashboard => ({

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { useAuthStore, primaryPolicy } from '../../store/useAuthStore';
 import { downloadEcard, relationLabel } from '../../services/member';
-import { policyDisplayName, kindOfDashboardPolicy, showsCashlessNote } from '../../utils/policies';
+import { policyDisplayName, kindOfDashboardPolicy, showsCashlessNote, insurerName } from '../../utils/policies';
 import { apiErrorMessage } from '../../services/api';
 import { Colors, Spacing, Typography, Radius, Shadow } from '../../theme';
 import Icon from '../../components/Icon';
@@ -42,6 +42,9 @@ export default function ECardsScreen() {
     );
   }
 
+  const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const productAdds = !!policy.policy.productName && !squash(policyDisplayName(policy.policy)).includes(squash(policy.policy.productName));
+
   const shareText = () =>
     Share.share({
       title: 'Health E-Card',
@@ -49,7 +52,7 @@ export default function ECardsScreen() {
         `${titleCase(member.InsuredName)} (${relationLabel(member.RELATIONTXT)})\n` +
         `UHID: ${member.UHID}\nCard No: ${member.CardNo}\n` +
         `Policy: ${policyDisplayName(policy.policy)} (${policy.policy.productName}), ${policy.policy.policyNumber}\n` +
-        `Insurer: ${member.InsuranceCo || policy.policy.payer}\n` +
+        `Insurer: ${insurerName(member.InsuranceCo || policy.policy.payer)}\n` +
         `Valid: ${formatDateShort(member.ValidFrom)} – ${formatDateShort(member.ValidTo)}`,
     });
 
@@ -103,9 +106,10 @@ export default function ECardsScreen() {
           <View style={StyleSheet.absoluteFill} pointerEvents="none"><CardPattern /></View>
           <View style={styles.cardTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.insurer}>{(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
+              <Text style={styles.insurer}>{insurerName(member.InsuranceCo || policy.policy.payer).toUpperCase()}</Text>
               <Text style={styles.tpa}>{policyDisplayName(policy.policy)}</Text>
-              <Text style={styles.product}>{policy.policy.productName}</Text>
+              {/* The product name only when it says something the plain name doesn't ("OPD" twice: client UAT row 66). */}
+              {productAdds ? <Text style={styles.product}>{policy.policy.productName}</Text> : null}
             </View>
             <View style={styles.qr}>
               <QRCode value={qrValue || ' '} size={58} backgroundColor="#FFFFFF" color={Colors.navyDark} />

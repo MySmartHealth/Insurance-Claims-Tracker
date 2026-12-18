@@ -50,10 +50,11 @@ const resolvePlace = async (term: string): Promise<SearchPlan | null> => {
  * Works out what to ask the API for. `home` is the member's pincode, used when only a
  * hospital name is typed so the nearest branches come first.
  */
-export const planHospitalSearch = async (query: string, opts: { city?: string; home?: string | null } = {}): Promise<SearchPlan> => {
+export const planHospitalSearch = async (query: string, opts: { city?: string; state?: string; home?: string | null } = {}): Promise<SearchPlan> => {
   const q = query.trim().replace(/\s+/g, ' ');
   if (!q) {
     if (opts.city) return { params: { city: opts.city }, label: `in ${opts.city}` };
+    if (opts.state) return { params: { state: opts.state }, label: `in ${opts.state}` };
     if (opts.home) return { params: { pincode: opts.home }, label: `near you (${opts.home})` };
     return { params: {} };
   }
@@ -65,8 +66,9 @@ export const planHospitalSearch = async (query: string, opts: { city?: string; h
     return { params: { pincode: pin, ...(name ? { search: name } : {}) }, label: `near ${pin}` };
   }
 
-  // A quick-city button narrows plain text to that city
+  // A quick-city (or home state) button narrows plain text to that place
   if (opts.city) return { params: { city: opts.city, search: q }, label: `in ${opts.city}` };
+  if (opts.state) return { params: { state: opts.state, search: q }, label: `in ${opts.state}` };
 
   // The whole query is a place: "Kilpauk", "Chennai", "Tamil Nadu"
   const place = await resolvePlace(q).catch(() => null);
@@ -97,16 +99,28 @@ export const planHospitalSearch = async (query: string, opts: { city?: string; h
 export const HOME_PINCODE_KEY = 'w2w.home_pincode';
 
 let profilePin: string | null | undefined;
+let profileState: string | null = null;
 
-/** Profile pincode, else one saved from the phone's location earlier. */
+/**
+ * Profile pincode (or one written in the profile address), else one saved from the
+ * phone's location earlier.
+ */
 export const getHomePincode = async (): Promise<string | null> => {
   if (profilePin === undefined) {
     profilePin = await getProfile()
-      .then((p) => (/^\d{6}$/.test(String(p.Pincode || '').trim()) ? String(p.Pincode).trim() : null))
+      .then((p) => {
+        profileState = String(p.State || '').trim() || null;
+        const own = String(p.Pincode || '').trim();
+        if (/^\d{6}$/.test(own)) return own;
+        return /\b([1-9]\d{5})\b/.exec(String(p.Address || ''))?.[1] ?? null;
+      })
       .catch(() => null);
   }
   return profilePin || (await AsyncStorage.getItem(HOME_PINCODE_KEY).catch(() => null));
 };
+
+/** The member's state from their profile, once getHomePincode has run. */
+export const getHomeState = () => profileState;
 
 /** True when the member's pincode comes from their profile rather than the phone's location. */
 export const isProfilePincode = (pin: string | null | undefined) => !!pin && pin === profilePin;

@@ -24,16 +24,15 @@ import {
   ReimbursementOptions,
   ReimbursementFile,
 } from '../../services/reimbursement';
-import { formatINR, formatDateShort, titleCase, todayISO } from '../../utils/format';
+import { formatINR, formatDateShort, titleCase, todayISO, isoToDMY, dmyToISO } from '../../utils/format';
 import { openDocument } from '../../utils/links';
 import { useAuthStore } from '../../store/useAuthStore';
-import { isHiddenPolicy, policyDisplayName, sortPolicies } from '../../utils/policies';
+import { isHiddenPolicy, policyDisplayName, sortPolicies, insurerName } from '../../utils/policies';
 
 // The options API names policies by product; match them to the dashboard's types.
 const named = (p: { name: string }) => ({ productName: p.name });
 
 const STEPS = ['Patient', 'Treatment', 'Documents', 'Review'];
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MB = 1024 * 1024;
 
 type Picked = ReimbursementFile & { id: string };
@@ -84,7 +83,8 @@ export default function ReimbursementClaimScreen() {
   const [hospital, setHospital] = useState('');
   const [benefit, setBenefit] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
-  const [doa, setDoa] = useState(todayISO());
+  // Dates are typed and shown as DD-MM-YYYY (client UAT row 68); doaISO / dodISO go to the server.
+  const [doa, setDoa] = useState(isoToDMY(todayISO()));
   const [dod, setDod] = useState('');
   const [amount, setAmount] = useState('');
   const [files, setFiles] = useState<Picked[]>([]);
@@ -120,8 +120,9 @@ export default function ReimbursementClaimScreen() {
             setHospital(d.hospital);
             setBenefit(d.benefit);
             setDiagnosis(d.diagnosis);
-            setDoa(d.doa);
-            setDod(d.dod);
+            // Drafts saved before this version hold YYYY-MM-DD.
+            setDoa(isoToDMY(d.doa));
+            setDod(isoToDMY(d.dod));
             setAmount(d.amount);
             setFiles(kept);
             setStep(Math.min(d.step, 2));
@@ -193,8 +194,19 @@ export default function ReimbursementClaimScreen() {
   const limits = options?.limits;
   const modular = policy?.modular ?? null;
   const today = todayISO();
-  const from = policy?.valid_from?.slice(0, 10);
-  const to = policy?.valid_to?.slice(0, 10);
+  // The options feed can leave the period out: fall back to the same policy on the dashboard,
+  // so a date outside the cover is always caught (client UAT row 25).
+  const dashPolicy = useAuthStore((st) => st.dashboard?.policies?.find((x) => x.policy.policyNumber === policy?.policy_number));
+  const from = (policy?.valid_from || dashPolicy?.policy.effectiveFrom || '').slice(0, 10) || undefined;
+  const to = (policy?.valid_to || dashPolicy?.policy.effectiveTo || '').slice(0, 10) || undefined;
+  const doaISO = dmyToISO(doa);
+  const dodISO = dod.trim() ? dmyToISO(dod) : '';
+  const outsidePeriod = !!doaISO && ((!!from && doaISO < from) || (!!to && doaISO > to));
+  // Don't suggest today when the cover has already ended (or not started): leave it blank.
+  useEffect(() => {
+    if (doa === isoToDMY(today) && ((from && today < from) || (to && today > to))) setDoa('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, to]);
 
   const choosePolicy = (no: string) => {
     setPolicyNo(no);
@@ -214,17 +226,17 @@ export default function ReimbursementClaimScreen() {
         ? 'Enter the hospital or clinic name.'
         : !diagnosis.trim()
           ? 'Enter the illness or treatment.'
-          : !DATE_RE.test(doa)
-            ? 'Enter the admission or treatment date as YYYY-MM-DD.'
-            : doa > today
+          : !doaISO
+            ? 'Enter the admission or treatment date as DD-MM-YYYY.'
+            : doaISO > today
               ? 'The admission date cannot be in the future. For a planned stay, ask the hospital about cashless.'
-              : (from && doa < from) || (to && doa > to)
+              : outsidePeriod
                 ? `The treatment date must fall within the policy period (${formatDateShort(from)} – ${formatDateShort(to)}).`
-                : dod && !DATE_RE.test(dod)
-                  ? 'Enter the discharge date as YYYY-MM-DD, or leave it blank.'
-                  : dod && dod < doa
+                : dod.trim() && !dodISO
+                  ? 'Enter the discharge date as DD-MM-YYYY, or leave it blank.'
+                  : dodISO && dodISO < doaISO
                     ? 'The discharge date cannot be before the admission date.'
-                    : dod && dod > today
+                    : dodISO && dodISO > today
                       ? 'The discharge date cannot be in the future.'
                       : !(amountValue > 0)
                         ? 'Enter the amount you are claiming.'
@@ -288,7 +300,7 @@ export default function ReimbursementClaimScreen() {
     setSubmitting(true);
     try {
       const { claim, duplicate } = await submitReimbursementClaim(
-        { policyNumber: policy.policy_number, patientId: patient.id, hospitalName: hospital, admissionDate: doa, dischargeDate: dod, diagnosis, benefit: benefit || undefined, amount },
+        { policyNumber: policy.policy_number, patientId: patient.id, hospitalName: hospital, admissionDate: doaISO, dischargeDate: dodISO, diagnosis, benefit: benefit || undefined, amount },
         files
       );
       // Picked files are copies in the app cache: remove them, and the draft, once sent.
@@ -379,7 +391,9 @@ export default function ReimbursementClaimScreen() {
                         <View style={{ flex: 1 }}>
                           <Text style={styles.optionTitle}>{policyDisplayName(named(p))}</Text>
                           <Text style={styles.optionSub}>
-                            {p.name} · {p.policy_number}
+                            {/* The product name only when it isn't the same as the title ("OPD" / "OPD"). */}
+                            {p.name && p.name.trim().toLowerCase() !== policyDisplayName(named(p)).toLowerCase() ? `${p.name} · ` : ''}
+                            {p.policy_number}
                             {p.modular?.option ? ` · Option: ${p.modular.option}` : ''}
                           </Text>
                         </View>
@@ -436,9 +450,10 @@ export default function ReimbursementClaimScreen() {
               <Input label="Hospital or clinic" value={hospital} onChangeText={setHospital} placeholder="e.g. Apollo Clinic, Adyar" maxLength={200} />
               <Input label="Illness or treatment" value={diagnosis} onChangeText={setDiagnosis} placeholder="e.g. Fever consultation and blood tests" maxLength={500} />
               <View style={styles.row2}>
-                <View style={{ flex: 1 }}><Input label="Admission / treatment date" value={doa} onChangeText={setDoa} placeholder="YYYY-MM-DD" /></View>
-                <View style={{ flex: 1 }}><Input label="Discharge date" value={dod} onChangeText={setDod} placeholder="YYYY-MM-DD" hint="Blank if not admitted (OPD)" /></View>
+                <View style={{ flex: 1 }}><Input label="Admission / treatment date" value={doa} onChangeText={setDoa} placeholder="DD-MM-YYYY" maxLength={10} error={outsidePeriod ? 'Outside your policy period' : undefined} /></View>
+                <View style={{ flex: 1 }}><Input label="Discharge date" value={dod} onChangeText={setDod} placeholder="DD-MM-YYYY" maxLength={10} hint="Blank if not admitted (OPD)" /></View>
               </View>
+              {!!(from && to) && <Text style={styles.periodNote}>Your policy period is {formatDateShort(from)} – {formatDateShort(to)}. The treatment date must fall within it.</Text>}
               <Input label="Amount you are claiming (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="e.g. 3500" />
             </View>
           )}
@@ -515,15 +530,15 @@ export default function ReimbursementClaimScreen() {
           {options && step === 3 && policy && patient && (
             <View>
               <Text style={styles.stepTitle}>Review & send</Text>
-              <Text style={styles.stepSubtitle}>Your broker files this claim with {(policy.payer || policy.insurer || 'the insurer').replace(/\.+$/, '')}.</Text>
+              <Text style={styles.stepSubtitle}>Your broker files this claim with {insurerName(policy.payer || policy.insurer) || 'the insurer'}.</Text>
               <View style={styles.reviewCard}>
                 <Row label="Policy" value={`${policyDisplayName(named(policy))} · ${policy.policy_number}`} />
                 <Row label="Patient" value={`${titleCase(patient.name)} (${patient.relation})`} />
                 {!!benefitLabel && <Row label="Claim for" value={benefitLabel} />}
                 <Row label="Hospital / clinic" value={hospital.trim()} />
                 <Row label="Illness / treatment" value={diagnosis.trim()} />
-                <Row label="Treatment date" value={formatDateShort(doa)} />
-                {!!dod && <Row label="Discharge" value={formatDateShort(dod)} />}
+                <Row label="Treatment date" value={formatDateShort(doaISO)} />
+                {!!dodISO && <Row label="Discharge" value={formatDateShort(dodISO)} />}
                 <Row label="Amount" value={formatINR(amountValue)} />
                 <Row label="Documents" value={`${files.length} file${files.length === 1 ? '' : 's'} · ${sizeText(totalBytes)}`} />
               </View>
@@ -561,6 +576,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  periodNote: { fontSize: Typography.xs, color: Colors.textSecondary, lineHeight: 17, marginTop: -Spacing.sm, marginBottom: Spacing.base },
   container: { flex: 1, backgroundColor: Colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, backgroundColor: Colors.white },
   closeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center' },
